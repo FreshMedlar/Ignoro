@@ -65,6 +65,6 @@ export { claudeCodeInstallationResponse } from "./claude-code.ts";
 // The custom endpoint module (registers into piModels() + probes for models).
 // No import side effects; the boot sync lives in stores.ts.
 export * from "./custom-provider.ts";
-export * from "./magistro-provider.ts";
-export { beginMagistroConnect, completeMagistroConnect, ensureStandardMagistroModels } from "./magistro-auth.ts";
+export * from "./ignoro-provider.ts";
+export { beginIgnoroConnect, completeIgnoroConnect, ensureStandardIgnoroModels } from "./ignoro-auth.ts";
 export { customProviderGet, customProviderMutation } from "./custom-provider-http.ts";

@@ -288,8 +288,8 @@ describe("desktop packaging policy", () => {
 		const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 		assert.equal(pkg.author.name, "FreshMedlar");
 		assert.equal(pkg.author.email, "emaxtiger3000@gmail.com");
-		assert.equal(pkg.homepage, "https://github.com/FreshMedlar/Magistro");
-		assert.equal(pkg.desktopName, "magistro.desktop");
+		assert.equal(pkg.homepage, "https://github.com/FreshMedlar/Ignoro");
+		assert.equal(pkg.desktopName, "ignoro.desktop");
 	});
 });
 

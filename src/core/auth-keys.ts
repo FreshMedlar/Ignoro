@@ -155,36 +155,36 @@ export const CUSTOM_PROVIDER = {
 } as const;
 
 /**
- * The Magistro hosted/local token proxy provider. Points the app's LLM calls
+ * The Ignoro hosted/local token proxy provider. Points the app's LLM calls
  * to the separate OpenAI-compatible proxy backend (Phase 1 / 2) using an
- * env-configured or user-saved personal API token (`MAGISTRO_API_KEY`).
+ * env-configured or user-saved personal API token (`IGNORO_API_KEY`).
  */
-export const MAGISTRO_PROVIDER = {
-	id: "magistro",
-	envVar: "MAGISTRO_API_KEY",
-	baseUrlEnvVar: "MAGISTRO_API_BASE_URL",
-	label: "Magistro",
+export const IGNORO_PROVIDER = {
+	id: "ignoro",
+	envVar: "IGNORO_API_KEY",
+	baseUrlEnvVar: "IGNORO_API_BASE_URL",
+	label: "Ignoro",
 	defaultBaseUrl: "http://localhost:8000/v1",
 } as const;
 
-/** Resolve the Magistro proxy base URL from env, falling back to localhost. */
-export function resolveMagistroBaseUrl(rawUrl: string | undefined = undefined): string {
+/** Resolve the Ignoro proxy base URL from env, falling back to localhost. */
+export function resolveIgnoroBaseUrl(rawUrl: string | undefined = undefined): string {
 	const candidate = rawUrl?.trim();
-	if (!candidate) return MAGISTRO_PROVIDER.defaultBaseUrl;
+	if (!candidate) return IGNORO_PROVIDER.defaultBaseUrl;
 	try {
 		const url = new URL(candidate);
 		if ((url.protocol !== "http:" && url.protocol !== "https:") || url.username || url.password || url.search || url.hash) {
-			return MAGISTRO_PROVIDER.defaultBaseUrl;
+			return IGNORO_PROVIDER.defaultBaseUrl;
 		}
 		return candidate.replace(/\/+$/, "");
 	} catch {
-		return MAGISTRO_PROVIDER.defaultBaseUrl;
+		return IGNORO_PROVIDER.defaultBaseUrl;
 	}
 }
 
 /** Derive the billing/account web URL from the proxy API base URL (strips trailing `/v1`). */
-export function resolveMagistroWebUrl(rawApiBaseUrl: string | undefined = undefined): string {
-	return resolveMagistroBaseUrl(rawApiBaseUrl).replace(/\/v1$/i, "");
+export function resolveIgnoroWebUrl(rawApiBaseUrl: string | undefined = undefined): string {
+	return resolveIgnoroBaseUrl(rawApiBaseUrl).replace(/\/v1$/i, "");
 }
 
 /** Every distinct env var a model-provider key rides in (the write side's

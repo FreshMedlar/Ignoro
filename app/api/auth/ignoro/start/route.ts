@@ -1,4 +1,4 @@
-import { beginMagistroConnect } from "@/src/server";
+import { beginIgnoroConnect } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
@@ -17,9 +17,9 @@ function resolveAppOrigin(req: Request): string {
 
 export async function POST(req: Request) {
 	try {
-		const { authUrl } = beginMagistroConnect(resolveAppOrigin(req));
+		const { authUrl } = beginIgnoroConnect(resolveAppOrigin(req));
 		return Response.json({ authUrl }, { headers: { "Cache-Control": "no-store" } });
 	} catch {
-		return Response.json({ error: "Could not start Magistro sign-in" }, { status: 400 });
+		return Response.json({ error: "Could not start Ignoro sign-in" }, { status: 400 });
 	}
 }

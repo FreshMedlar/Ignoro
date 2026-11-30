@@ -49,11 +49,11 @@ export const CURRENT_SETTINGS_VERSION = 1;
 export const STANDARD_USER_SETTINGS = true;
 
 /** Default slot configuration automatically applied when a standard user
- *  connects their Magistro account (`MAGISTRO_API_KEY`). */
-export const STANDARD_MAGISTRO_SLOT_DEFAULTS = {
-	strong: { model: { provider: "magistro", id: "deepseek-flash" }, thinkingLevel: "low" },
-	cheap: { model: { provider: "magistro", id: "deepseek-flash" }, thinkingLevel: "low" },
-	vision: { model: { provider: "magistro", id: "deepseek-flash" }, thinkingLevel: "low" },
+ *  connects their Ignoro account (`IGNORO_API_KEY`). */
+export const STANDARD_IGNORO_SLOT_DEFAULTS = {
+	strong: { model: { provider: "ignoro", id: "deepseek-flash" }, thinkingLevel: "low" },
+	cheap: { model: { provider: "ignoro", id: "deepseek-flash" }, thinkingLevel: "low" },
+	vision: { model: { provider: "ignoro", id: "deepseek-flash" }, thinkingLevel: "low" },
 } as const satisfies ModelsSettings;
 
 /** The background-agent roles whose models the Agent settings expose.

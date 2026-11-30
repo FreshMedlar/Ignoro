@@ -124,7 +124,7 @@ export function ServerEventsProvider({ children, connect }: { children: ReactNod
 	const hub = useMemo(() => createNotifyHub(), []);
 	useEffect(() => wireSource((connect ?? openEventsChannel)(), hub), [hub, connect]);
 	useEffect(() => {
-		const off = hub.subscribe("magistro-connected", () => {
+		const off = hub.subscribe("ignoro-connected", () => {
 			notifySettingsSaved("keys");
 			notifySettingsSaved("models");
 		});

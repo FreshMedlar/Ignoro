@@ -67,7 +67,7 @@ async function closed<T>(run: () => Promise<T>): Promise<T> {
 
 describe("native app and conversation identity", { concurrency: false }, () => {
 	it("shares one deeply frozen metadata-derived identity, without mutable conversation state", () => {
-		assert.deepEqual(APP_IDENTITY, { userAgent: { custom: `magistro/${metadata.version}` }, attribution: { name: metadata.name, url: metadata.homepage } });
+		assert.deepEqual(APP_IDENTITY, { userAgent: { custom: `ignoro/${metadata.version}` }, attribution: { name: metadata.name, url: metadata.homepage } });
 		for (const value of [APP_IDENTITY, APP_IDENTITY.userAgent, APP_IDENTITY.attribution]) assert.ok(Object.isFrozen(value));
 		assert.ok(!Object.hasOwn(APP_IDENTITY, "sessionId"));
 	});
@@ -123,7 +123,7 @@ describe("native app and conversation identity", { concurrency: false }, () => {
 			assert.equal(requests.length, 3);
 			for (const request of requests) {
 				assert.equal(new URL(request.url).pathname, endpoint);
-				assert.equal(request.headers.get("user-agent"), `magistro/${metadata.version}`);
+				assert.equal(request.headers.get("user-agent"), `ignoro/${metadata.version}`);
 				if (provider === "opencode-go") {
 					assert.equal(new URL(request.url).origin, "https://opencode.ai");
 					assert.equal(request.headers.get("x-opencode-client"), metadata.name);
@@ -216,7 +216,7 @@ describe("native app and conversation identity", { concurrency: false }, () => {
 					assert.equal(new URL(request.url).origin, "https://opencode.ai");
 					assert.equal(new URL(request.url).pathname, endpoint);
 					assert.equal(request.headers.get("x-opencode-client"), metadata.name);
-					assert.equal(request.headers.get("user-agent"), `magistro/${metadata.version}`);
+					assert.equal(request.headers.get("user-agent"), `ignoro/${metadata.version}`);
 				}
 			} finally {
 				controller.abort();
@@ -390,7 +390,7 @@ describe("native app and conversation identity", { concurrency: false }, () => {
 				assert.equal(new URL(request.url).origin, "https://opencode.ai");
 				assert.equal(new URL(request.url).pathname, "/inference/go/openai/v1/chat/completions");
 				assert.equal(request.headers.get("x-opencode-client"), metadata.name);
-				assert.equal(request.headers.get("user-agent"), `magistro/${metadata.version}`);
+				assert.equal(request.headers.get("user-agent"), `ignoro/${metadata.version}`);
 				assert.ok(!JSON.stringify(Object.fromEntries(request.headers)).includes("dummy-router"));
 			}
 		} finally {

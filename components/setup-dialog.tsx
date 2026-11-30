@@ -244,7 +244,7 @@ function prefillLevels(body: ModelsBody | undefined): Partial<Record<ModelSlotNa
 	return levels;
 }
 
-export function SetupMagistroBody({
+export function SetupIgnoroBody({
 	starting,
 	authUrl,
 	error,
@@ -258,14 +258,14 @@ export function SetupMagistroBody({
 	return (
 		<div className="flex flex-col gap-3 px-6 py-5" data-testid="setup-stage-keys">
 			<p className="text-xs text-muted-foreground">
-				Sign in or create a Magistro account in your browser to start using the app.
+				Sign in or create a Ignoro account in your browser to start using the app.
 			</p>
 			<div className="flex flex-wrap items-center gap-2">
 				<button
 					type="button"
 					onClick={onConnect}
 					disabled={starting}
-					data-testid="setup-magistro-connect"
+					data-testid="setup-ignoro-connect"
 					className="rounded-sm border border-border bg-foreground px-3 py-1.5 font-ui text-xs text-background transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
 				>
 					{starting ? "Opening browser…" : "Continue in browser"}
@@ -275,7 +275,7 @@ export function SetupMagistroBody({
 						href={authUrl}
 						target="_blank"
 						rel="noopener noreferrer"
-						data-testid="setup-magistro-open-link"
+						data-testid="setup-ignoro-open-link"
 						className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
 					>
 						Open sign-in page
@@ -283,7 +283,7 @@ export function SetupMagistroBody({
 				)}
 			</div>
 			{authUrl && (
-				<p role="status" data-testid="setup-magistro-waiting" className="text-xs text-muted-foreground">
+				<p role="status" data-testid="setup-ignoro-waiting" className="text-xs text-muted-foreground">
 					Waiting for browser sign-in to finish…
 				</p>
 			)}
@@ -470,11 +470,11 @@ function OpenSetupDialog({ onClose, onDone, standardMode = STANDARD_USER_SETTING
 		onDone(models);
 	}
 
-	async function startMagistroConnect() {
+	async function startIgnoroConnect() {
 		if (connectStarting) return;
 		setConnectStarting(true);
 		setKeyError(null);
-		const res = await fetch("/api/auth/magistro/start", { method: "POST" }).catch(() => null);
+		const res = await fetch("/api/auth/ignoro/start", { method: "POST" }).catch(() => null);
 		setConnectStarting(false);
 		if (!res || !res.ok) {
 			const body = (await res?.json().catch(() => ({}))) as { error?: string } | undefined;
@@ -490,11 +490,11 @@ function OpenSetupDialog({ onClose, onDone, standardMode = STANDARD_USER_SETTING
 		window.open(body.authUrl, "_blank", "noopener");
 	}
 
-	const keysBody = standardMode ? <SetupMagistroBody
+	const keysBody = standardMode ? <SetupIgnoroBody
 		starting={connectStarting}
 		authUrl={connectAuthUrl}
 		error={keyError}
-		onConnect={() => void startMagistroConnect()}
+		onConnect={() => void startIgnoroConnect()}
 	/> : <SetupKeysBody
 		providers={keyProviders ? [...keyProviders, CUSTOM_PROVIDER_INFO] : undefined}
 		provider={keyProvider}
@@ -512,7 +512,7 @@ function OpenSetupDialog({ onClose, onDone, standardMode = STANDARD_USER_SETTING
 		onSave={() => void saveKey()}
 	/>;
 
-	const title = standardMode && stage === "keys" ? "Sign in to Magistro" : "Set up your models";
+	const title = standardMode && stage === "keys" ? "Sign in to Ignoro" : "Set up your models";
 
 	return <HostDialog open onClose={() => { onClose(); return "closed"; }} aria-label={title}
 		backdropProps={{ className: "fixed inset-0 z-50 flex items-center justify-center bg-background/80", "data-testid": "setup-backdrop" }}

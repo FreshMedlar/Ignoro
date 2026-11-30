@@ -1,4 +1,4 @@
-import { completeMagistroConnect } from "@/src/server";
+import { completeIgnoroConnect } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +29,7 @@ function page(title: string, heading: string, body: string, ok: boolean): Respon
   <div class="card">
     <h1>${escapeHtml(heading)}</h1>
     <p>${escapeHtml(body)}</p>
-    <a href="/">Open Magistro</a>
+    <a href="/">Open Ignoro</a>
   </div>
 </body>
 </html>`;
@@ -43,14 +43,14 @@ export async function GET(req: Request) {
 	const url = new URL(req.url);
 	const state = url.searchParams.get("state") ?? "";
 	const token = url.searchParams.get("token") ?? "";
-	const result = completeMagistroConnect(state, token);
+	const result = completeIgnoroConnect(state, token);
 	if (!result.ok) {
-		return page("Magistro — Sign-in Failed", "Could not connect Magistro", result.error, false);
+		return page("Ignoro — Sign-in Failed", "Could not connect Ignoro", result.error, false);
 	}
 	return page(
-		"Magistro — Connected",
-		"Magistro is connected",
-		"Your API token has been saved. You can close this browser tab and return to the Magistro app.",
+		"Ignoro — Connected",
+		"Ignoro is connected",
+		"Your API token has been saved. You can close this browser tab and return to the Ignoro app.",
 		true,
 	);
 }

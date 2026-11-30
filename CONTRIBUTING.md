@@ -1,4 +1,4 @@
-# Contributing to Magistro
+# Contributing to Ignoro
 
 Bug reports, focused fixes, documentation, and tests are welcome.
 
@@ -18,4 +18,4 @@ npm run lint
 - Include tests and documentation updates where appropriate.
 - Do not commit API keys, tokens, `.env*` files, `auth.json`, or private learning data.
 
-Magistro is licensed under [AGPL-3.0](LICENSE).
+Ignoro is licensed under [AGPL-3.0](LICENSE).

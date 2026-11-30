@@ -1,5 +1,5 @@
 /**
- * LhMark — the Magistro app mark (clean monochrome placeholder SVG), inlined
+ * LhMark — the Ignoro app mark (clean monochrome placeholder SVG), inlined
  * as JSX so it rides along with the components (no network fetch, recolorable,
  * crisp at any size). 806×806 viewBox, no padding: sizing/padding is the
  * consumer's job.

@@ -1,17 +1,17 @@
 /**
- * Browser-redirect authentication flow for the hosted Magistro billing/token
+ * Browser-redirect authentication flow for the hosted Ignoro billing/token
  * service. Generates one-time CSRF state tokens, receives the loopback callback,
- * persists `MAGISTRO_API_KEY`, seeds standard-user default model slots, and
- * broadcasts `"magistro-connected"` over the SSE bus.
+ * persists `IGNORO_API_KEY`, seeds standard-user default model slots, and
+ * broadcasts `"ignoro-connected"` over the SSE bus.
  */
 
 import { randomBytes } from "node:crypto";
 import { emit } from "../core/events.ts";
-import { MAGISTRO_PROVIDER, resolveMagistroWebUrl } from "../core/auth-keys.ts";
+import { IGNORO_PROVIDER, resolveIgnoroWebUrl } from "../core/auth-keys.ts";
 import {
 	CURRENT_SETTINGS_VERSION,
 	MODEL_SLOTS,
-	STANDARD_MAGISTRO_SLOT_DEFAULTS,
+	STANDARD_IGNORO_SLOT_DEFAULTS,
 	STANDARD_USER_SETTINGS,
 	type ModelsSettings,
 } from "../core/settings.ts";
@@ -20,7 +20,7 @@ import { saveKey } from "./keys.ts";
 
 const CONNECT_TTL_MS = 10 * 60 * 1000;
 const MAX_PENDING_STATES = 50;
-const KEY = Symbol.for("lh.magistroAuthStates");
+const KEY = Symbol.for("lh.ignoroAuthStates");
 
 interface PendingState {
 	expiresAt: number;
@@ -43,19 +43,19 @@ function pruneExpired(now = Date.now()): void {
 	}
 }
 
-export function magistroWebUrl(): string {
-	return resolveMagistroWebUrl(process.env[MAGISTRO_PROVIDER.baseUrlEnvVar]);
+export function ignoroWebUrl(): string {
+	return resolveIgnoroWebUrl(process.env[IGNORO_PROVIDER.baseUrlEnvVar]);
 }
 
 /** Populate any unset strong/cheap/vision slots with `deepseek-flash` (low)
  *  when standard-user mode is active so users can start chatting immediately. */
-export function ensureStandardMagistroModels(): void {
+export function ensureStandardIgnoroModels(): void {
 	const existing = readSettings() ?? { version: CURRENT_SETTINGS_VERSION };
 	const models: ModelsSettings = { ...existing.models };
 	let changed = false;
 	for (const slot of MODEL_SLOTS) {
 		if (!models[slot]?.model) {
-			models[slot] = { ...STANDARD_MAGISTRO_SLOT_DEFAULTS[slot] };
+			models[slot] = { ...STANDARD_IGNORO_SLOT_DEFAULTS[slot] };
 			changed = true;
 		}
 	}
@@ -64,7 +64,7 @@ export function ensureStandardMagistroModels(): void {
 	}
 }
 
-export function beginMagistroConnect(appOrigin: string): { state: string; authUrl: string } {
+export function beginIgnoroConnect(appOrigin: string): { state: string; authUrl: string } {
 	let parsed: URL;
 	try {
 		parsed = new URL(appOrigin);
@@ -79,12 +79,12 @@ export function beginMagistroConnect(appOrigin: string): { state: string; authUr
 	pruneExpired();
 	pendingStates().set(state, { expiresAt: Date.now() + CONNECT_TTL_MS });
 
-	const redirectUri = `${origin}/api/auth/magistro/callback`;
-	const authUrl = `${magistroWebUrl()}/?connect=1&redirect_uri=${encodeURIComponent(redirectUri)}&state=${encodeURIComponent(state)}`;
+	const redirectUri = `${origin}/api/auth/ignoro/callback`;
+	const authUrl = `${ignoroWebUrl()}/?connect=1&redirect_uri=${encodeURIComponent(redirectUri)}&state=${encodeURIComponent(state)}`;
 	return { state, authUrl };
 }
 
-export function completeMagistroConnect(
+export function completeIgnoroConnect(
 	state: string,
 	token: string,
 ): { ok: true } | { ok: false; status: number; error: string } {
@@ -92,17 +92,17 @@ export function completeMagistroConnect(
 	const pending = trimmedState ? pendingStates().get(trimmedState) : undefined;
 	if (!pending || pending.expiresAt <= Date.now()) {
 		if (trimmedState) pendingStates().delete(trimmedState);
-		return { ok: false, status: 400, error: "Sign-in request expired or invalid. Start again from Magistro." };
+		return { ok: false, status: 400, error: "Sign-in request expired or invalid. Start again from Ignoro." };
 	}
 	pendingStates().delete(trimmedState);
 
-	const saved = saveKey(MAGISTRO_PROVIDER.envVar, token);
+	const saved = saveKey(IGNORO_PROVIDER.envVar, token);
 	if (!saved.ok) {
 		return { ok: false, status: 400, error: saved.error };
 	}
 	if (STANDARD_USER_SETTINGS) {
-		ensureStandardMagistroModels();
+		ensureStandardIgnoroModels();
 	}
-	emit("magistro-connected", {});
+	emit("ignoro-connected", {});
 	return { ok: true };
 }

@@ -2,7 +2,7 @@
 <svg width="1024" height="1024" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg">
   <rect x="0" y="0" width="1024" height="1024" rx="224" ry="224" fill="#141414" />
   <rect x="36" y="36" width="952" height="952" rx="196" ry="196" fill="none" stroke="#303030" stroke-width="8" />
-  <!-- Clean black-and-white Magistro geometric M + keystone placeholder mark -->
+  <!-- Clean black-and-white Ignoro geometric M + keystone placeholder mark -->
   <path
     d="M236 748V276h92l184 268 184-268h92v472h-92V446L532 680h-40L328 446v302h-92Z"
     fill="#FFFFFF"

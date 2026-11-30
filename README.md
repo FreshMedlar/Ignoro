@@ -1,8 +1,8 @@
-# Magistro
+# Ignoro
 
 **An adaptive AI learning harness: guided teaching, active practice, and a persistent knowledge graph.**
 
-Magistro uses AI agents to map what you already understand, plan a dependency path to your goal, teach one reasoning step at a time, and run adaptive practice sessions backed by a persistent knowledge graph.
+Ignoro uses AI agents to map what you already understand, plan a dependency path to your goal, teach one reasoning step at a time, and run adaptive practice sessions backed by a persistent knowledge graph.
 
 ## How it works
 
@@ -11,9 +11,9 @@ Magistro uses AI agents to map what you already understand, plan a dependency pa
 3. **Teach.** Each step builds on concepts you already hold, using predictions, targeted explanations, and repair before moving forward.
 4. **Practice.** Separate practice sessions pose varied problems and adapt hints to your reasoning.
 
-## Getting started (with the Magistro proxy)
+## Getting started (with the Ignoro proxy)
 
-Magistro connects to the separate Magistro OpenAI-compatible token proxy service (`http://localhost:8000/v1` by default for local development), or to any custom/BYOK provider you configure in **Settings → Providers**.
+Ignoro connects to the separate Ignoro OpenAI-compatible token proxy service (`http://localhost:8000/v1` by default for local development), or to any custom/BYOK provider you configure in **Settings → Providers**.
 
 ### Local development
 
@@ -24,11 +24,11 @@ npm run dev        # http://localhost:3000
 npm test           # offline test suite
 ```
 
-To connect to your local Magistro proxy, set your personal API token in `.env.local` (never commit secrets) or configure it in **Settings → Providers → Custom endpoint** (`http://localhost:8000/v1`):
+To connect to your local Ignoro proxy, set your personal API token in `.env.local` (never commit secrets) or configure it in **Settings → Providers → Custom endpoint** (`http://localhost:8000/v1`):
 
 ```bash
-MAGISTRO_API_BASE_URL=http://localhost:8000/v1
-MAGISTRO_API_KEY=<your-personal-magistro-token>
+IGNORO_API_BASE_URL=http://localhost:8000/v1
+IGNORO_API_KEY=<your-personal-ignoro-token>
 ```
 
 See [docs/README.md](docs/README.md) for architecture, plugin authoring, themes, keyboard shortcuts, and desktop build instructions.

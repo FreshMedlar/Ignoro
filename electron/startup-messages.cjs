@@ -2,7 +2,7 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const { randomUUID } = require("node:crypto");
 
-const DEFAULT_FEED_URL = process.env.MAGISTRO_STARTUP_MESSAGES_URL || "";
+const DEFAULT_FEED_URL = process.env.IGNORO_STARTUP_MESSAGES_URL || "";
 const MAX_FEED_BYTES = 2 * 1024 * 1024;
 const STARTUP_WINDOW_MS = 3000;
 const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,95}$/;
