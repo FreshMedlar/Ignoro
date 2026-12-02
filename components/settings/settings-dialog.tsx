@@ -47,7 +47,7 @@ import {
 	type UserSettings,
 } from "@/src/core";
 import { useAppearance } from "./appearance.tsx";
-import { useLocale } from "@/components/i18n";
+import { useLocale, useT } from "@/components/i18n";
 import { SettingsRow, SettingsSection, SettingsSegmentedControl } from "./controls.tsx";
 import { UpdateSettings } from "./update-settings.tsx";
 import { AgentSection, composePromptSwitch } from "./agent-section.tsx";
@@ -68,12 +68,12 @@ import { NativeSubscriptionUIProvider } from "./subscription-connections.tsx";
  *  prose is out; only the keyboard note stays (storage location is a
  *  real question users ask). */
 const SECTIONS = [
-	{ id: "keys", label: "Providers", icon: KeyIcon },
-	{ id: "agent", label: "Agent", icon: BotIcon },
-	{ id: "appearance", label: "Appearance", icon: PaletteIcon },
-	{ id: "graph", label: "Graph", icon: WaypointsIcon },
-	{ id: "keyboard", label: "Keyboard", icon: KeyboardIcon, hint: "Stored on this device" },
-	{ id: "general", label: "General", icon: SettingsIcon },
+	{ id: "keys", label: "Providers", key: "settings.section.providers", icon: KeyIcon },
+	{ id: "agent", label: "Agent", key: "settings.section.agent", icon: BotIcon },
+	{ id: "appearance", label: "Appearance", key: "settings.section.appearance", icon: PaletteIcon },
+	{ id: "graph", label: "Graph", key: "settings.section.graph", icon: WaypointsIcon },
+	{ id: "keyboard", label: "Keyboard", key: "settings.section.keyboard", icon: KeyboardIcon, hintKey: "settings.storedHint" },
+	{ id: "general", label: "General", key: "settings.section.general", icon: SettingsIcon },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]["id"] | "plugins" | "core-plugins" | `plugin:${string}`;
 
@@ -180,12 +180,13 @@ function SettingsDialog({
 	initialRow: string | null;
 	restricted: boolean;
 }) {
+	const t = useT();
 	// Keep the original visual frame and plain dim backdrop. The shared
 	// untransformed boundary also contains this modal's portaled menus.
 	return <SettingsDialogBody onClose={onClose} initialSection={initialSection}
 		initialRow={initialRow} navigationRequest={navigationRequest} restricted={restricted}
 		renderFrame={frame => <HostDialog open layerId={layerId} ownerId={null}
-			onClose={onClose} frame={frame} aria-label="Settings"
+			onClose={onClose} frame={frame} aria-label={t("settings.title")}
 			backdropProps={{
 				className: "fixed inset-0 z-50 flex items-center justify-center bg-background/80",
 				"data-testid": "settings-backdrop",
@@ -285,9 +286,9 @@ export function SettingsDialogBody({
 	}, [missingPlugin, management]);
 	const selected = normalizeSectionFor(missingPlugin ? management : active, restricted);
 	const navSections: { id: SectionId; label: string; icon?: LucideIcon }[] = [
-		...visibleSections,
-		{ id: "core-plugins", label: "Core plugins", icon: PlugIcon },
-		...(!restricted ? [{ id: "plugins" as const, label: "Community plugins", icon: PuzzleIcon }] : []),
+		...visibleSections.map(section => ({ id: section.id as SectionId, label: t(section.key), icon: section.icon })),
+		{ id: "core-plugins", label: t("settings.corePlugins"), icon: PlugIcon },
+		...(!restricted ? [{ id: "plugins" as const, label: t("settings.communityPlugins"), icon: PuzzleIcon }] : []),
 		...visiblePlugins.map(plugin => ({ id: `plugin:${plugin.info.id}` as const, label: plugin.info.manifest?.name ?? plugin.info.id })),
 	];
 
@@ -415,14 +416,14 @@ export function SettingsDialogBody({
 			tabIndex={-1}
 			role="dialog"
 			aria-modal="true"
-			aria-label="Settings"
+			aria-label={t("settings.title")}
 			data-testid="settings-dialog"
 			className="settings-dialog-pop flex h-[620px] max-h-[85vh] w-[920px] max-w-[90vw] flex-col overflow-hidden rounded-md border border-border bg-card shadow-xl"
 			onClick={(e) => e.stopPropagation()}
 		>
 			{/* Header — the app's quiet CMU title language. */}
 			<header className="flex h-15 shrink-0 items-center gap-3 border-b border-border px-5">
-				<h2 className="font-title text-2xl tracking-tight">Settings</h2>
+				<h2 className="font-title text-2xl tracking-tight">{t("settings.title")}</h2>
 				<Hint
 						// Esc closes through the shared interaction owner.
 						label="Close"
@@ -431,7 +432,7 @@ export function SettingsDialogBody({
 					>
 						<button
 					type="button"
-					aria-label="Close settings"
+					aria-label={t("settings.close")}
 					data-testid="settings-close"
 					className="ml-auto size-7 rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 					onClick={onClose}
@@ -453,7 +454,7 @@ export function SettingsDialogBody({
 				{/* Left nav — mono labels and theme-inherited decorative icons,
 					    active = bg-accent. */}
 				<nav
-					aria-label="Settings sections"
+					aria-label={t("settings.sectionsAria")}
 					data-testid="settings-nav"
 					className="flex min-h-0 w-48 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border p-2"
 				>
@@ -548,13 +549,13 @@ export function SettingsDialogBody({
 								</SettingsSection>
 							)}
 							{selected === "keys" && !restricted && (
-								<SettingsSection title="Providers" testid="section-keys">
+								<SettingsSection title={t("settings.section.providers")} testid="section-keys">
 									<KeysSection initialRow={initialRow ?? undefined} />
 								</SettingsSection>
 							)}
 							{selected === "agent" && (
 								<SettingsSection
-									title="Agent"
+									title={t("settings.section.agent")}
 									testid="section-agent"
 								>
 									<AgentSection
@@ -579,7 +580,7 @@ export function SettingsDialogBody({
 							)}
 							{selected === "appearance" && (
 								<SettingsSection
-									title="Appearance"
+									title={t("settings.section.appearance")}
 									testid="section-appearance"
 								>
 									<AppearanceSection
@@ -592,7 +593,7 @@ export function SettingsDialogBody({
 							)}
 							{selected === "graph" && (
 								<SettingsSection
-									title="Graph"
+									title={t("settings.section.graph")}
 									testid="section-graph"
 								>
 									<GraphSection
@@ -605,8 +606,8 @@ export function SettingsDialogBody({
 							)}
 							{selected === "keyboard" && (
 								<SettingsSection
-									title="Keyboard"
-									hint="Stored on this device"
+									title={t("settings.section.keyboard")}
+									hint={t("settings.storedHint")}
 									testid="section-keyboard"
 								>
 									<KeyboardSection />

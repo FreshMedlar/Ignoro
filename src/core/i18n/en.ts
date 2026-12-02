@@ -346,6 +346,18 @@ export const en = {
 	"chain.noMatch": "No matching chains.",
 	"chain.saveFailed": "Could not save source organization.",
 	"chain.deleteFailed": "Could not delete sources.",
+	"settings.title": "Settings",
+	"settings.close": "Close settings",
+	"settings.sectionsAria": "Settings sections",
+	"settings.section.providers": "Providers",
+	"settings.section.agent": "Agent",
+	"settings.section.appearance": "Appearance",
+	"settings.section.graph": "Graph",
+	"settings.section.keyboard": "Keyboard",
+	"settings.section.general": "General",
+	"settings.storedHint": "Stored on this device",
+	"settings.corePlugins": "Core plugins",
+	"settings.communityPlugins": "Community plugins",
 } as const;
 
 /** Every translation key in the app. */
