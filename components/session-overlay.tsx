@@ -238,7 +238,7 @@ export function MermaidOverlay({
 		>
 			<div className="mb-2 flex items-center gap-2">
 				<span className="text-sm font-medium">{mediaName}</span>
-				<span className="text-xs text-muted-foreground">from this lesson</span>
+				<span className="text-xs text-muted-foreground">{t("overlay.fromLesson")}</span>
 				<Hint label="Close" binding="escape" side="left">
 <button
 					type="button"
@@ -309,7 +309,7 @@ export function MermaidOverlay({
 							)}
 						</div>
 						<div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between p-2">
-							<span className="text-xs text-muted-foreground/60">Drag to pan · scroll to zoom</span>
+							<span className="text-xs text-muted-foreground/60">{t("overlay.dragHint")}</span>
 							<div className="flex gap-1">
 								<Hint label={t("common.zoomOut")} side="bottom">
 <button

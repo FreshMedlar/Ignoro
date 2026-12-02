@@ -1916,7 +1916,7 @@ export function Chat({
 												if (
 													part.state === "output-error" &&
 													part.type.startsWith("tool-") &&
-													part.errorText !== t("chat.aborted")
+													part.errorText !== "Operation aborted"
 												) {
 													return (
 														<SystemLine key={`retry-${pi}`} testId="tool-retry">

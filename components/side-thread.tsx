@@ -13,6 +13,8 @@ import { fitResizableSideThreadFrame, placeSideThread, resizeSideThread, type Si
 import type { SelectionAction } from "./selection-toolbar";
 import type { SideThreadAnchor, SideThreadOpenArgs, SideThreadState } from "./use-side-thread";
 import { useOptionalInteractionLayers } from "./interaction-layers";
+import { useLocale, useT } from "@/components/i18n";
+import { DEFAULT_LOCALE, translate, type Locale } from "@/src/core";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
 
 /** Ask always opens the selected teaching segment's ONE conversation. Cite
@@ -20,7 +22,7 @@ import { isInteractionScopeEligible } from "./plugin-input-focus";
 export function createSideQuestionActions({ open }: { open: (args: SideThreadOpenArgs) => void }): SelectionAction[] {
 	return [{
 		id: "side-ask", label: "Ask", ariaLabel: "Ask a side question about this selection", icon: MessageCircleQuestion, visible: () => true,
-		disabledLabel: (capture) => capture.selector.text.length > SIDE_QUOTE_MAX_CHARS ? "Shorten selection" : null,
+		disabledLabel: (capture) => capture.selector.text.length > SIDE_QUOTE_MAX_CHARS ? "Shorten selection" : null, // localized at render (SideThread); selection actions are chrome-level
 		onSelect: (capture) => {
 			const { text, start, end, prefix, suffix } = capture.selector;
 			open({ anchor: { kind: "range", range: capture.range.cloneRange() }, passage: {
@@ -30,8 +32,10 @@ export function createSideQuestionActions({ open }: { open: (args: SideThreadOpe
 		},
 	}];
 }
-export function sideThreadPlaceholder(state: SideThreadState): string {
-	return state.pendingPassage ? "Ask about this passage…" : state.messages.length ? "Ask a follow-up…" : "Ask a side question…";
+export function sideThreadPlaceholder(state: SideThreadState, locale: Locale = DEFAULT_LOCALE): string {
+	return state.pendingPassage ? translate(locale, "side.placeholder")
+		: state.messages.length ? translate(locale, "side.placeholderFollowUp")
+		: translate(locale, "side.placeholderEmpty");
 }
 export interface SideThreadHandlers {
 	dictation?: { phase: DictationPhase; active: boolean; blocked: boolean; error: string | null; levelRef?: { current: number }; toggle: () => void; finish: () => Promise<void> };
@@ -46,23 +50,25 @@ export interface SideThreadHandlers {
 	onCurrentStep?: () => void;
 }
 function Passage({ text, chatId, sourceMessageId, selector, citation: savedCitation }: { text: string; chatId?: string; sourceMessageId?: string; selector?: Omit<TextSelector, "text">; citation?: TutorCitation }) {
+	const { t } = useLocale();
 	const actions = useContext(CitationActionsContext);
 	const quote = <blockquote className="line-clamp-3 border-l-2 border-border pl-2 text-xs italic text-muted-foreground">{text}</blockquote>;
 	if (!actions?.openSource || (!savedCitation && (!chatId || !sourceMessageId))) return quote;
 	const citation: TutorCitation = savedCitation ?? { version: 1, chatId: chatId!, messageId: sourceMessageId!, text,
 		...(selector ?? { start: 0, end: text.length, prefix: "", suffix: "" }) };
-	return <button type="button" data-testid="side-passage-link" aria-label="Show the quoted tutor text" title="Show in the lesson"
+	return <button type="button" data-testid="side-passage-link" aria-label={t("side.showQuoted")} title={t("side.showInLesson")}
 		className="cursor-pointer rounded-sm text-left hover:bg-accent/50" onClick={(event) => actions.openSource!(citation, event.currentTarget)}>{quote}</button>;
 }
 
 /** Sample locally: microphone frames must not rerender the chat/composer. */
 function SideInputMeter({ levelRef }: { levelRef?: { current: number } }) {
+	const { t } = useLocale();
 	const [level, setLevel] = useState(0);
 	useEffect(() => {
 		const timer = setInterval(() => setLevel(rmsToMeter(levelRef?.current ?? 0)), 60);
 		return () => clearInterval(timer);
 	}, [levelRef]);
-	return <span data-testid="side-input-meter" role="meter" aria-label="Microphone input level" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(level * 100)}
+	return <span data-testid="side-input-meter" role="meter" aria-label={t("side.micLevel")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(level * 100)}
 		className="flex h-4 items-center gap-px text-error">
 		{[0.6, 1, 0.6].map((scale, index) => <span key={index} aria-hidden="true" className="w-0.5 rounded-full bg-current transition-[height] duration-75 motion-reduce:transition-none" style={{ height: 2 + 12 * scale * level }} />)}
 	</span>;
@@ -73,6 +79,7 @@ function SideInputMeter({ levelRef }: { levelRef?: { current: number } }) {
 export function SideThreadBody({ state, chatId, draft, readDraft, dictation, onDraftChange, onAsk, onStop, onExpand, onFloat, onClose, onCurrentStep, onDragStart }: {
 	state: SideThreadState; chatId?: string; onDragStart?: (event: React.PointerEvent<HTMLElement>) => void;
 } & SideThreadHandlers) {
+	const { locale, t } = useLocale();
 	const controller = useOptionalInteractionLayers();
 	const [question, setQuestion] = useState(draft || state.failedQuestion || "");
 	const draftRef = useRef(question);
@@ -151,8 +158,8 @@ export function SideThreadBody({ state, chatId, draft, readDraft, dictation, onD
 				{dictation?.error && <p role="alert" className="font-ui text-xs text-destructive">{dictation.error}</p>}
 				<div className="flex items-end gap-1.5">
 					<div data-testid="side-composer-surface" className="relative min-w-0 flex-1 rounded-[10px] border bg-card focus-within:border-primary/50">
-					<Textarea ref={inputRef} aria-label="Side question" data-testid="side-thread-input" className="min-h-9 resize-none border-0 bg-transparent pr-14 font-prose text-sm shadow-none focus-visible:ring-0 dark:bg-transparent" rows={1}
-						value={question} maxLength={SIDE_QUESTION_MAX_CHARS} placeholder={sideThreadPlaceholder(state)} onChange={(event) => changeDraft(event.target.value)}
+					<Textarea ref={inputRef} aria-label={t("side.askAboutSelection")} data-testid="side-thread-input" className="min-h-9 resize-none border-0 bg-transparent pr-14 font-prose text-sm shadow-none focus-visible:ring-0 dark:bg-transparent" rows={1}
+						value={question} maxLength={SIDE_QUESTION_MAX_CHARS} placeholder={sideThreadPlaceholder(state, locale)} onChange={(event) => changeDraft(event.target.value)}
 						onKeyDown={(event) => {
 							if (event.nativeEvent.isComposing || !isInteractionScopeEligible(inputRef.current, controller)) return;
 							if (event.key === "Enter" && (!event.shiftKey || event.metaKey || event.ctrlKey)) { event.preventDefault(); event.stopPropagation(); void submit(); }
@@ -217,6 +224,7 @@ const RESIZE_HANDLES: { edge: SideThreadResizeEdge; className: string }[] = [
  * Render as native session content, not a body portal: whole-session surfaces
  * must cover/inactivate this companion without closing it or losing its draft. */
 export function SideThreadPopover({ state, chatId, composer, ...handlers }: { state: SideThreadState; chatId: string; composer: () => HTMLElement | null } & SideThreadHandlers) {
+	const t = useLocale().t;
 	const controller = useOptionalInteractionLayers();
 	const boxRef = useRef<HTMLDivElement>(null);
 	const [placement, setPlacement] = useState<SideThreadPlacement | null>(null);
@@ -275,7 +283,7 @@ export function SideThreadPopover({ state, chatId, composer, ...handlers }: { st
 	};
 	const style: React.CSSProperties = frame ? { left: frame.x, top: frame.y, width: frame.width, height: frame.height }
 		: placement ? { ...placement.style, maxHeight: placement.maxHeight } : { left: 0, top: 0, visibility: "hidden" };
-	return <div ref={boxRef} role="dialog" aria-label="Side question" data-testid="side-thread-popover"
+	return <div ref={boxRef} role="dialog" aria-label={t("side.askAboutSelection")} data-testid="side-thread-popover"
 		style={{ position: "fixed", zIndex: 60, ...style }} className="lh-no-drag flex flex-col overflow-hidden rounded-xl border bg-background/50 p-3 text-sm shadow-xl backdrop-blur-[18px]">
 		<SideThreadBody key={state.threadId} state={state} chatId={chatId} {...handlers} onDragStart={startDrag} />
 		{RESIZE_HANDLES.map(({ edge, className }) => <div key={edge} aria-hidden="true" data-side-resize={edge}
@@ -284,5 +292,6 @@ export function SideThreadPopover({ state, chatId, composer, ...handlers }: { st
 	</div>;
 }
 export function SideThreadPanel({ children }: { children: ReactNode }) {
-	return <aside aria-label="Side question" data-testid="side-thread-panel" className="flex w-[22rem] shrink-0 flex-col border-l border-border bg-background p-3">{children}</aside>;
+	const t = useLocale().t;
+	return <aside aria-label={t("side.askAboutSelection")} data-testid="side-thread-panel" className="flex w-[22rem] shrink-0 flex-col border-l border-border bg-background p-3">{children}</aside>;
 }
