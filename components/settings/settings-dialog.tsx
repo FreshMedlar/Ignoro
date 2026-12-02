@@ -38,14 +38,17 @@ import { HostDialog } from "@/components/host-dialog";
 import { useInteractionLayers, type CloseOutcome } from "@/components/interaction-layers";
 import {
 	CURRENT_SETTINGS_VERSION,
+	LOCALES,
 	STANDARD_USER_SETTINGS,
 	type AppearanceSettings,
 	type CompactionSettings,
 	type GraphSettings,
+	type Locale,
 	type UserSettings,
 } from "@/src/core";
 import { useAppearance } from "./appearance.tsx";
-import { SettingsSection } from "./controls.tsx";
+import { useLocale } from "@/components/i18n";
+import { SettingsRow, SettingsSection, SettingsSegmentedControl } from "./controls.tsx";
 import { UpdateSettings } from "./update-settings.tsx";
 import { AgentSection, composePromptSwitch } from "./agent-section.tsx";
 import type { ModelsSettings } from "@/src/core";
@@ -220,6 +223,9 @@ export function SettingsDialogBody({
 	);
 	const [error, setError] = useState<string | null>(null);
 	const [fileAccessError, setFileAccessError] = useState<string | null>(null);
+	// The shell's language (localization wave): the General section's switch
+	// reads the active choice and hands the new one back for the live flip.
+	const { locale, setLocale, t } = useLocale();
 	// MenuShell open-count — drives the content column's scroll lock.
 	const [openMenus, setOpenMenus] = useState(0);
 	const contentRef = useRef<HTMLDivElement | null>(null);
@@ -508,9 +514,31 @@ export function SettingsDialogBody({
 						<div>
 							{selected === "general" && (
 								<SettingsSection
-									title="General"
+									title={t("settings.general.title")}
 									testid="section-general"
 								>
+									{/* LOCALIZATION WAVE: the learner-visible language.
+									Writes the section replace-whole, then hands the choice to
+									the provider so the dialog itself flips immediately. */}
+									<SettingsRow
+										label={t("settings.general.language")}
+										hint={t("settings.general.languageHint")}
+										testid="row-language"
+									>
+										<SettingsSegmentedControl<Locale>
+											label={t("settings.general.language")}
+											options={LOCALES.map(({ code, label }) => ({ value: code, label }))}
+											value={locale}
+											testidPrefix="language"
+											onChange={(language) => {
+												void write("general", { ...record.general, language }).then((ok) => {
+													if (!ok) return;
+													setLocale(language);
+													notifySettingsSaved("general");
+												});
+											}}
+										/>
+									</SettingsRow>
 									<UpdateSettings
 										autoUpdate={record.general?.autoUpdate ?? true}
 										onAutoUpdateChange={(on) =>

@@ -77,6 +77,10 @@ export * from "./file-access.ts";
 // the provider, Settings and the themes API.
 export * from "./themes.ts";
 export * from "./dictation.ts";
+// i18n/ (localization wave): the UI language type, the locale roster and the
+// dictionaries/translator for learner-visible shell text. Pure, browser-safe;
+// the layout's boot read and the LocaleProvider consume it.
+export * from "./i18n/index.ts";
 // graph-deletion.ts (wave 6): the whole module is PURE but storage-port
 // driven — the deletion RUNS server-side only. The shell needs exactly one
 // two type-only things from it: the ChatDeleteMode union (the delete
