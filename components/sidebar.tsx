@@ -753,7 +753,7 @@ function SessionsSidebar() {
 			subfolders: scope.folderIds.length - 1,
 			notes: scope.noteIds.length,
 			parentName: folder.parentId === null ? null : organization.folders.find((f) => f.id === folder.parentId)?.name ?? null,
-		});
+		}, locale);
 		setDeletingFolder({ id, name: folder.name, copy, scope });
 	};
 

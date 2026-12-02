@@ -3,6 +3,8 @@
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { HostDialog } from "@/components/host-dialog";
 import type { ChatDeleteMode, ChatListItem, FolderDeletionScope } from "@/src/core";
+import { DEFAULT_LOCALE, translate, type Locale } from "@/src/core";
+import { useLocale, useT } from "@/components/i18n";
 
 /** The graph-traces checkbox copy (owner, 2026-09-24 flow rework — was
  *  the delete-nodes option's body in the two-button design): the
@@ -31,23 +33,49 @@ export const SESSION_DELETE_COPY: DeleteDialogCopy = {
 	traces: TRACES_COPY,
 };
 
+/** The localized copies (the shell's language). The English constants above
+ *  stay the default: provider-less renders and tests keep the original
+ *  wording byte-for-byte. */
+export function sessionDeleteCopy(locale: Locale = DEFAULT_LOCALE): DeleteDialogCopy {
+	return {
+		label: translate(locale, "del.deleteSession"),
+		testid: "delete-session-dialog",
+		heading: translate(locale, "del.deleteSessionQ"),
+		body: translate(locale, "del.sessionBody"),
+		traces: {
+			title: translate(locale, "del.alsoGraphTraces"),
+			body: translate(locale, "del.tracesBodySession"),
+		},
+	};
+}
+
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** The folder Delete's wording (owner, 2026-11-18): the session dialog's
  *  shape, plural, saying what goes and where notes move. */
-export function folderDeleteCopy(input: { sessions: number; subfolders: number; notes: number; parentName: string | null }): DeleteDialogCopy {
-	const what = [count(input.sessions, "session", "sessions"), ...(input.subfolders ? [count(input.subfolders, "subfolder", "subfolders")] : [])].join(" and ");
+export function folderDeleteCopy(
+	input: { sessions: number; subfolders: number; notes: number; parentName: string | null },
+	locale: Locale = DEFAULT_LOCALE,
+): DeleteDialogCopy {
+	const t = (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) => translate(locale, key, vars);
+	const what = [
+		`${input.sessions} ${input.sessions === 1 ? t("del.session") : t("del.sessions")}`,
+		...(input.subfolders ? [`${input.subfolders} ${input.subfolders === 1 ? t("del.subfolder") : t("del.subfolders")}`] : []),
+	].join(` ${t("del.and")} `);
 	const notes = input.notes
-		? ` ${count(input.notes, "imported notes file", "imported notes files")} inside ${input.notes === 1 ? "moves" : "move"} to ${input.parentName === null ? "the top level" : `“${input.parentName}”`}.`
+		? t(input.notes === 1 ? "del.notesMoveOne" : "del.notesMoveMany", {
+				n: input.notes,
+				target: input.parentName === null ? t("del.topLevel") : `“${input.parentName}”`,
+			})
 		: "";
 	return {
-		label: "Delete folder",
+		label: t("del.deleteFolder"),
 		testid: "delete-folder-dialog",
-		heading: "Delete folder?",
-		body: `This permanently removes the folder and the ${what} inside — the sessions’ messages, background jobs, and extraction records. Everything they added to the graph stays unless you check below.${notes} This cannot be undone.`,
+		heading: t("del.deleteFolderQ"),
+		body: t("del.folderBody", { what, notes }),
 		traces: {
-			title: "Also remove their graph traces",
-			body: "These sessions’ topics, links, and events leave the graph too. Topics other sessions or imported notes also cover survive; topics only these sessions created are removed entirely.",
+			title: t("del.alsoTheirTraces"),
+			body: t("del.tracesBodyFolder"),
 		},
 	};
 }
@@ -86,6 +114,7 @@ export function DeleteSessionDialog({
 	/** Success path — the sidebar owns navigation + list patching. */
 	onDeleted: (id: string, mode: ChatDeleteMode, graphRevision: number) => void;
 }) {
+	const { locale } = useLocale();
 	const [traces, setTraces] = useState(false);
 	const [busy, setBusy] = useState(false);
 	// Retry IS pressing Delete again: the mode always derives from the
@@ -119,13 +148,13 @@ export function DeleteSessionDialog({
 			if (!res.ok) {
 				// 409 (turn/jobs running) and 503 (extraction winding down) are
 				// both retryable — keep the dialog open, show the server's line.
-				setFailure({ code: body.code ?? "error", error: body.error ?? `Delete failed (${res.status})` });
+				setFailure({ code: body.code ?? "error", error: body.error ?? translate(locale, "del.failedStatus", { status: res.status }) });
 				setBusy(false);
 				return;
 			}
 			onDeleted(chat.id, mode, body.graphRevision ?? 0);
 		} catch {
-			setFailure({ code: "network", error: "Delete failed — network error. Try again." });
+			setFailure({ code: "network", error: translate(locale, "del.failed") });
 			setBusy(false);
 		}
 	};
@@ -134,6 +163,7 @@ export function DeleteSessionDialog({
 
 	return <DeleteSessionBody
 				chat={chat}
+				copy={sessionDeleteCopy(locale)}
 				traces={traces}
 				busy={busy}
 				failure={failure}
@@ -172,6 +202,7 @@ export function DeleteSessionBody({
 	/** The wording; the folder Delete reuses this exact surface. */
 	copy?: DeleteDialogCopy;
 }) {
+	const { t } = useLocale();
 	const frame = (
 		<div
 			role="dialog"
@@ -224,7 +255,7 @@ export function DeleteSessionBody({
 						disabled={busy}
 						className="ml-3 text-xs text-foreground underline-offset-2 hover:underline disabled:opacity-40"
 					>
-						Try again
+						{t("del.tryAgain")}
 					</button>
 				</div>
 			)}
@@ -239,7 +270,7 @@ export function DeleteSessionBody({
 					disabled={busy}
 					className="rounded-sm px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
 				>
-					Cancel
+					{t("del.cancel")}
 				</button>
 				<button
 					type="button"
@@ -248,7 +279,7 @@ export function DeleteSessionBody({
 					disabled={busy}
 					className="rounded-sm border border-destructive/50 bg-destructive/10 px-3 py-1.5 text-xs text-destructive transition-colors hover:bg-destructive/20 disabled:opacity-40"
 				>
-					{busy ? "Deleting…" : "Delete"}
+					{busy ? t("del.deleting") : t("del.delete")}
 				</button>
 			</div>
 		</div>
@@ -268,6 +299,7 @@ export function DeleteFolderDialog({
 	onClose: () => void;
 	onDeleted: (result: { deletedChatIds: string[]; graphRevision: number }) => void;
 }) {
+	const { locale } = useLocale();
 	const [traces, setTraces] = useState(false);
 	const [busy, setBusy] = useState(false);
 	const [failure, setFailure] = useState<{ code: string; error: string } | null>(null);
@@ -292,17 +324,17 @@ export function DeleteFolderDialog({
 			});
 			const body = (await res.json()) as { error?: string; code?: string; graphRevision?: number; deletedChatIds?: string[] };
 			if (body.code === "folder_scope_changed" || body.code === "not_found") {
-				onStale(body.error ?? "This folder changed. Nothing was deleted.");
+				onStale(body.error ?? translate(locale, "del.folderChanged"));
 				return;
 			}
 			if (!res.ok) {
-				setFailure({ code: body.code ?? "error", error: body.error ?? `Delete failed (${res.status})` });
+				setFailure({ code: body.code ?? "error", error: body.error ?? translate(locale, "del.failedStatus", { status: res.status }) });
 				setBusy(false);
 				return;
 			}
 			onDeleted({ deletedChatIds: body.deletedChatIds ?? [], graphRevision: body.graphRevision ?? 0 });
 		} catch {
-			setFailure({ code: "network", error: "Delete failed — network error. Try again." });
+			setFailure({ code: "network", error: translate(locale, "del.failed") });
 			setBusy(false);
 		}
 	};
