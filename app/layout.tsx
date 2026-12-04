@@ -47,11 +47,16 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 							<AppearanceProvider initialAppearance={appearance} initialTheme={theme}>
 								<SidebarProvider>
 									<ActivityProvider>
-										<AppShell>{children}</AppShell>
+										<AppShell>
+											{/* First run: the language choice precedes everything else. It
+											    renders INSIDE the shell because its dialog registers on the
+											    shell's interaction-layers stack; outside it the hook throws
+											    and a fresh install gets a 500 instead of the app. */}
+											{firstRun && <LanguageGate />}
+											{children}
+										</AppShell>
 									</ActivityProvider>
 								</SidebarProvider>
-								{/* First run: the language choice precedes everything else. */}
-								{firstRun && <LanguageGate />}
 							</AppearanceProvider>
 						</LocaleProvider>
 					</PluginsProvider>
