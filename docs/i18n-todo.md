@@ -1,13 +1,18 @@
 # i18n handoff — state and remaining work
 
-The UI-language feature (English/Italian) lives on branch `feat/i18n`.
-Working tree clean at `8462eeb3`; last full-suite run **5570 tests, 5566
-pass, 0 fail** (4 skipped). Read `AGENTS.md` first — one rule of it governs
-this whole task: **never guess a design/wording decision, ask the owner.**
+The UI-language feature (English/Italian) is **MERGED**: `feat/i18n` went
+into `main` as merge commit `ea2096de` (2026-12-04) and the branch was
+deleted, local and remote. `main` is pushed; its tree is byte-identical to
+the branch that was tested. Last full-suite run at the merge: **5572 tests,
+5568 pass, 0 fail** (4 skipped).
+
+Only ONE task remains: the owner's end-to-end click-through (§6). Read
+`AGENTS.md` first — one rule of it governs this whole task: **never guess a
+design/wording decision, ask the owner.**
 
 ## Where the work stands
 
-Done, in order (all on `feat/i18n`):
+Done, in order (all on `feat/i18n`, now on `main`):
 
 1. `62a1fe50` — i18n core, `general.language` setting, first-run gate
 2. `e3dda6fb` — learning surfaces + shell chrome
@@ -35,11 +40,31 @@ Done, in order (all on `feat/i18n`):
     announcement, selection toolbar, reading field, notes import, dictation
     language, sidebar practice marker, markdown branch arrows, prompt
     preview, delete-source dialog)
+17. `6feafb9b` — post-handoff owner round: `demo` opt-in default + its
+    cost hint, "Risposta aperta" / "Open answer" rename (rulings below)
 
-**Items 1–5 are complete.** The sweep grep
+**Items 1–17 are complete.** The sweep grep
 (`grep -rnE 'aria-label="[A-Z]|title="[A-Z]|placeholder="[A-Z]' components/ app/`)
-is clean. Dictionaries hold **874 keys each**; `it.ts` is typed
+is clean. Dictionaries hold **869 keys each**; `it.ts` is typed
 `Record<MessageKey, string>`, so a missing/extra key is a typecheck failure.
+
+## Owner rulings locked 2026-12-04 (post-handoff round)
+
+- **`demo` is opt-in**: it is the one toggleable tool that burns credits per
+  run, so `TOOL_DEFAULT_ENABLED` (`src/core/pending.ts`) pins it off and
+  `applyToolDefaults` bakes that into `resolveSettings`. research/visual/pdf
+  keep absent = enabled. The settings row reads the RAW record, so it asks
+  `toolEnabledByDefault(id)` — a `?? true` there would render on while the
+  resolver disabled the tool. No users existed yet, so nothing was migrated.
+- **The demo row says so**: hint line "Alto consumo crediti" /
+  "High credit usage" (`settings.agent.demoCostHint`), the muted
+  SettingsRow hint, on the demo row only.
+- **Renamed to "Risposta aperta" / "Open answer"**: the quizzing segmented
+  control (`settings.agent.quizFree`, was "Richiamo libero" / "Free recall")
+  and the recall question-type chip (`question.type.recall`, was "Richiamo"
+  / "Recall"). The session markdown export (`src/core/session-markdown.ts`)
+  still says "Recall"/"Recall check": that export is hardcoded English and
+  not localized.
 
 ## Owner rulings locked this round (2026-12-05)
 
@@ -64,7 +89,11 @@ is clean. Dictionaries hold **874 keys each**; `it.ts` is typed
 
 ## Remaining work
 
-### 6. End-to-end check (owner)
+### 6. End-to-end check (owner) — STILL OPEN
+
+This is the only remaining item. Everything automated is green; nothing has
+exercised Italian *rendering*, so longer-string layout breakage and any
+missed literal would still be unseen.
 
 `npm run dev` → Settings → General → Italiano, then click through: home,
 new session, lesson (question dock, plan, practice), side thread, artifacts,
@@ -73,10 +102,13 @@ setup dialog (fresh `data/`), the graph view (search, display-settings
 panel, cost panel, node card, folder filter), and the first-run gate (an OS
 locale `it*` preselects Italian).
 
-### 7. Merge
+### 7. Merge — DONE (2026-12-04)
 
-Merging `feat/i18n` into `main` is the owner's decision — **do not merge
-unprompted**, do not push.
+Merged into `main` as `ea2096de` (`--no-ff`, the repo's house style), pushed,
+and `feat/i18n` deleted local + remote. Its tip `6feafb9b` stays reachable in
+`main`'s history, so `git branch feat/i18n 6feafb9b` restores it. The owner's
+standing rule still holds for future branches: **do not merge or push
+unprompted.**
 
 ## Conventions (established — keep them)
 
@@ -194,7 +226,7 @@ path.write_text(s)
   npm test > /tmp/fulltest.log 2>&1; echo EXIT:$?
   grep -E "^EXIT:|^ℹ (tests|pass|fail)" /tmp/fulltest.log
   ```
-  Baseline: `tests 5570 / pass 5566 / fail 0`.
+  Baseline: `tests 5572 / pass 5568 / fail 0`.
 - `tsx --test` is memory-hungry: a mid-run OOM kill once truncated the log
   with no summary. Run it as a background process and read the log.
 - Never edit source files while a full suite is running — `tsx` imports

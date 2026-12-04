@@ -46,6 +46,32 @@ The app ("Ignoro") is a Next.js web app packaged as an Electron desktop app (ele
 - `IGNORO_API_KEY` — personal token for the Ignoro token proxy
 - `IGNORO_API_BASE_URL` — proxy base URL (defaults to `http://localhost:8000/v1`)
 
+# Localization (English/Italian)
+
+- Source of truth: `src/core/i18n/en.ts` (`as const`); `it.ts` is typed
+  `Record<MessageKey, string>`, so a missing or extra key is a typecheck
+  failure. Add keys to BOTH files, same order, appended at the end.
+- Components: `const t = useT()` (`@/components/i18n`), or
+  `const { locale, t } = useLocale()` when the locale is also needed. In JSX,
+  interpolate — `label={t("key")}`; a bare `label="t(…)"` breaks the build.
+- Never key behavior off English copy: select elements by `data-*` or
+  `data-testid`, never by `aria-label`.
+- Scope is app UI text only. Not localized (owner decision): plugin content
+  and menus, Electron menus, server error text, agent prompts, model/provider/
+  theme names, and number/unit formatters (`k`/`M`, `off`, `in`/`out`).
+- `docs/i18n-todo.md` carries the conventions, the owner rulings and the one
+  remaining task (the owner's own Italian click-through).
+
+# Tool toggles
+
+`research`, `demo`, `visual`, `pdf` are the toggleable tools (`TOGGLEABLE_TOOLS`
+in `src/core/pending.ts`). An absent key means enabled — EXCEPT `demo`, which
+is opt-in: `TOOL_DEFAULT_ENABLED` pins it off and `applyToolDefaults` bakes
+that in during settings resolution, because it is the tool that burns credits
+per run. The settings row reads the RAW record, so it must ask
+`toolEnabledByDefault(id)` as well, or it will render on while the agent runs
+without it.
+
 # Release checklist — remind the human
 
 When making a desktop release, the human must personally do these steps; the agent should remind them:

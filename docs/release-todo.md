@@ -8,9 +8,12 @@ Everything needed to ship desktop releases from this fork, in order.
 
 **Settings → Actions → General → Action permissions**
 
-The fork currently allows only "FreshMedlar actions and reusable workflows",
-but every workflow references actions owned by others, so all runs — CI and
-release alike — die at startup with zero jobs (observed on 2026-11-30).
+**STILL OPEN as of 2026-12-04.** The fork allows only "FreshMedlar actions
+and reusable workflows", but every workflow references actions owned by
+others, so all runs — CI and release alike — die at startup with zero jobs.
+Observed on 2026-11-30 and again on 2026-12-04: the CI run for `main`
+(`ea2096de`, the i18n merge) failed as `startup_failure` with no jobs.
+Nothing below step 1 can be verified until this is changed.
 
 Actions used by `.github/workflows/*.yml`:
 
@@ -28,13 +31,22 @@ Fix (either):
 
 After changing, re-trigger the release: the `v0.8.0` tag must be deleted and
 re-pushed (it currently points at the fixed workflow commit, so a plain
-re-push works; ask the agent to do it):
+re-push works; ask the agent to do it). Note the tag sits on `8395f0ca`,
+**one commit behind `main`** (`ea2096de`) — worth re-pointing it at current
+`main` while you are re-pushing, so the artifacts match the released tree:
 
 ```bash
-git push origin :refs/tags/v0.8.0 && git push origin v0.8.0
+git tag -f v0.8.0 main && git push origin :refs/tags/v0.8.0 && git push origin v0.8.0
 ```
 
+Also re-push `main` (or touch it) so the CI workflow fires again — the run
+is what proves the policy change worked.
+
 ## 2. Watch the run go green
+
+Status 2026-12-04: **no releases exist yet** — drafts included (checked via
+the GitHub API), so there is nothing to review or publish. The tag exists,
+the workflow has never produced assets.
 
 - CI run for `main` (typecheck + tests + lint) and the "Desktop release" run
   for the tag should both start now.
