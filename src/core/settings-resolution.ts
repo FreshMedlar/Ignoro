@@ -16,8 +16,9 @@
  * - per-chat overrides: the chat record's ChatSettings applies via the
  *   conversation chain in chat-handler (chat.model → strong slot) — prober
  *   and teacher stay chat-controlled, never settings-record-controlled;
- * - tool toggles: passed through as the delta map; consumers look up by
- *   tool id with absent → enabled (the honoring lives in the agent band);
+ * - tool toggles: the delta map with the reviewed off-by-default tools baked
+ *   in (`applyToolDefaults` — demo is opt-in), so every consumer sees a
+ *   concrete answer instead of re-deciding what an absent key means.
  * - prompt switches: passed through; effective composition lives in
  *   src/store/prompt-overrides.ts (segment list derived from source).
  */
@@ -45,6 +46,7 @@ import {
 	type RoleModelOverride,
 	type UserSettings,
 } from "./settings.ts";
+import { applyToolDefaults } from "./pending.ts";
 
 /** A configured model slot: the tier's concrete model, with its optional
  *  thinking level. UNSET level is legal — the engine build resolves it
@@ -197,6 +199,7 @@ export function resolveSettings(record: UserSettings | null): EffectiveSettings 
 	return {
 		general: {
 			autoUpdate: record?.general?.autoUpdate ?? FACTORY_SETTINGS.general.autoUpdate,
+			language: record?.general?.language ?? FACTORY_SETTINGS.general.language,
 		},
 		dictation: {
 			language: record?.dictation?.language ?? FACTORY_SETTINGS.dictation.language,
@@ -204,7 +207,7 @@ export function resolveSettings(record: UserSettings | null): EffectiveSettings 
 		agent: {
 			workerRequestConcurrency: agent.workerRequestConcurrency ?? FACTORY_SETTINGS.agent.workerRequestConcurrency,
 			models,
-			tools: agent.tools ?? {},
+			tools: applyToolDefaults(agent.tools),
 			prompts: agent.prompts ?? {},
 			search: agent.search ?? {},
 			graphTools: agent.graphTools ?? {},

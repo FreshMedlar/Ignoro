@@ -479,7 +479,7 @@ body {
 /* Keep glyph advances (including fallback emoji) consistent between the
    scaled plan and its unscaled label probe. Leave the HTML line breaker
    and other SVGs alone. */
-:is(svg[aria-label="Plan diagram"], svg[data-plan-probe]) text {
+:is(svg[data-plan-svg], svg[data-plan-probe]) text {
 	text-rendering: geometricPrecision;
 }
 

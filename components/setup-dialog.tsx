@@ -40,7 +40,7 @@ import { useEffect, useRef, useState } from "react";
 import { HostDialog } from "@/components/host-dialog";
 import { useInteractionLayers } from "@/components/interaction-layers";
 import type React from "react";
-import { type ModelCatalogEntry, type ModelSlotName, type ModelsSettings, CUSTOM_PROVIDER, STANDARD_USER_SETTINGS } from "@/src/core";
+import { type MessageKey, type ModelCatalogEntry, type ModelSlotName, type ModelsSettings, CUSTOM_PROVIDER, STANDARD_USER_SETTINGS } from "@/src/core";
 import { prettyModel } from "@/components/usage-format";
 import { ModelMenuList } from "@/components/settings/model-menu";
 import { MenuShell } from "@/components/menu-shell";
@@ -48,6 +48,7 @@ import { notifySettingsSaved, useSettingsSaved } from "@/components/settings-sig
 import { useModelCatalog } from "@/components/model-catalog";
 import { savedSlotsConfigured } from "@/components/setup-cta";
 import { Hint } from "@/components/ui/hint";
+import { useT } from "@/components/i18n";
 import { type ProviderKeyInfo, CUSTOM_PROVIDER_INFO, CustomEndpointSetup } from "@/components/settings/keys-section";
 import { ProviderMenuList } from "@/components/settings/model-menu";
 import { ChatGPTBackgroundAccess } from "@/components/settings/chatgpt-connection";
@@ -58,10 +59,10 @@ import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 
 /** The pickers' slot identity — same roster language as the Agent
  *  section's slot rows. */
-const SLOT_META: Record<ModelSlotName, { label: string; roster: string }> = {
-	strong: { label: "Strong", roster: "Prober, teacher" },
-	cheap: { label: "Cheap", roster: "Researcher, demo builder, extractor, auditor" },
-	vision: { label: "Vision", roster: "Visual maker + PDF reader" },
+const SLOT_META: Record<ModelSlotName, { label: MessageKey; roster: MessageKey }> = {
+	strong: { label: "settings.agent.slotStrong", roster: "setup.slotStrongRoster" },
+	cheap: { label: "settings.agent.slotCheap", roster: "setup.slotCheapRoster" },
+	vision: { label: "settings.agent.slotVision", roster: "setup.slotVisionRoster" },
 };
 const SLOT_ORDER: readonly ModelSlotName[] = ["strong", "cheap", "vision"];
 
@@ -160,22 +161,23 @@ export function SetupKeysBody({
 	isCustom?: boolean;
 	onCustomSaved?: () => void;
 }) {
+	const t = useT();
 	return (
 		<div className="flex flex-col gap-3 px-6 py-5" data-testid="setup-stage-keys">
 			<p className="text-xs text-muted-foreground">
-				Choose your AI provider and paste its API key. You’ll pick your models next.
+				{t("setup.keysLead")}
 			</p>
 			<div className="flex flex-col gap-2">
 				<div ref={menuAnchor} className="relative max-w-96">
 					<button
 						type="button"
-						aria-label="Provider"
+						aria-label={t("setup.providerAria")}
 						data-testid="setup-key-provider"
 						aria-expanded={menuOpen}
 						onClick={onToggleMenu}
 						className="flex h-7 w-full items-center gap-1 rounded-sm border border-border bg-background px-1.5 font-ui text-xs text-foreground transition-colors hover:border-muted-foreground/50"
 					>
-						<span className="min-w-0 flex-1 truncate text-left">{provider ? provider.label : "Pick a provider…"}</span>
+						<span className="min-w-0 flex-1 truncate text-left">{provider ? provider.label : t("setup.pickProvider")}</span>
 						<span aria-hidden className="text-muted-foreground">
 							▾
 						</span>
@@ -203,8 +205,8 @@ export function SetupKeysBody({
 								onKeyDown={(e) => {
 									if (e.key === "Enter" && value.trim()) onSave();
 								}}
-								placeholder="Paste key…"
-								aria-label={`${provider.label} key`}
+								placeholder={t("settings.keys.pastePlaceholder")}
+								aria-label={t("settings.keys.keyAria", { label: provider.label })}
 								data-testid="setup-key-input"
 								disabled={saving}
 								autoFocus
@@ -217,7 +219,7 @@ export function SetupKeysBody({
 								data-testid="setup-key-save"
 								className="shrink-0 rounded-sm border border-border bg-background px-3 py-1.5 font-ui text-xs text-foreground transition-colors hover:border-muted-foreground/50 disabled:cursor-not-allowed disabled:opacity-40"
 							>
-								{saving ? "Saving…" : "Save key"}
+								{saving ? t("settings.keys.pinsSaving") : t("setup.saveKey")}
 							</button>
 						</div>
 					</div>
@@ -228,7 +230,7 @@ export function SetupKeysBody({
 					</p>
 				)}
 			</div>
-			<div className="mt-2 border-t border-border/60 pt-4"><h3 className="mb-3 font-ui text-xs text-muted-foreground">Subscriptions</h3><SubscriptionConnections setup /></div>
+			<div className="mt-2 border-t border-border/60 pt-4"><h3 className="mb-3 font-ui text-xs text-muted-foreground">{t("settings.keys.groupSubscriptions")}</h3><SubscriptionConnections setup /></div>
 		</div>
 	);
 }
@@ -255,10 +257,11 @@ export function SetupIgnoroBody({
 	error: string | null;
 	onConnect: () => void;
 }) {
+	const t = useT();
 	return (
 		<div className="flex flex-col gap-3 px-6 py-5" data-testid="setup-stage-keys">
 			<p className="text-xs text-muted-foreground">
-				Sign in or create a Ignoro account in your browser to start using the app.
+				{t("setup.signInLead")}
 			</p>
 			<div className="flex flex-wrap items-center gap-2">
 				<button
@@ -268,7 +271,7 @@ export function SetupIgnoroBody({
 					data-testid="setup-ignoro-connect"
 					className="rounded-sm border border-border bg-foreground px-3 py-1.5 font-ui text-xs text-background transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
 				>
-					{starting ? "Opening browser…" : "Continue in browser"}
+					{starting ? t("setup.openingBrowser") : t("setup.continueInBrowser")}
 				</button>
 				{authUrl && (
 					<a
@@ -278,13 +281,13 @@ export function SetupIgnoroBody({
 						data-testid="setup-ignoro-open-link"
 						className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
 					>
-						Open sign-in page
+						{t("setup.openSignInPage")}
 					</a>
 				)}
 			</div>
 			{authUrl && (
 				<p role="status" data-testid="setup-ignoro-waiting" className="text-xs text-muted-foreground">
-					Waiting for browser sign-in to finish…
+					{t("setup.waitingSignIn")}
 				</p>
 			)}
 			{error && (
@@ -311,6 +314,7 @@ export function SetupDialog(props: SetupDialogProps) {
 }
 
 function OpenSetupDialog({ onClose, onDone, standardMode = STANDARD_USER_SETTINGS }: SetupDialogProps) {
+	const t = useT();
 	const controller = useInteractionLayers();
 	const { catalog, failed, refresh } = useModelCatalog();
 	const providerStageSeen = useRef(false);
@@ -434,7 +438,7 @@ function OpenSetupDialog({ onClose, onDone, standardMode = STANDARD_USER_SETTING
 		setKeySaving(false);
 		if (!res || !res.ok) {
 			const body = (await res?.json().catch(() => ({}))) as { error?: string } | undefined;
-			setKeyError(res ? (body?.error ?? `Save failed (${res.status})`) : "Save failed. Check your connection and try again.");
+			setKeyError(res ? (body?.error ?? t("settings.keys.saveFailedStatus", { status: res.status })) : t("setup.saveFailedNetwork"));
 			return;
 		}
 		setKeyProvider(null);
@@ -463,7 +467,7 @@ function OpenSetupDialog({ onClose, onDone, standardMode = STANDARD_USER_SETTING
 		}).catch(() => null);
 		if (!res || !res.ok) {
 			setSaving(false);
-			setError(res ? `Save failed: ${(await res.json().catch(() => ({}))).error ?? res.status}` : "Save failed. Check your connection and try again.");
+			setError(res ? t("setup.saveFailedDetail", { error: (await res.json().catch(() => ({}))).error ?? res.status }) : t("setup.saveFailedNetwork"));
 			return;
 		}
 		notifySettingsSaved("models");
@@ -478,12 +482,12 @@ function OpenSetupDialog({ onClose, onDone, standardMode = STANDARD_USER_SETTING
 		setConnectStarting(false);
 		if (!res || !res.ok) {
 			const body = (await res?.json().catch(() => ({}))) as { error?: string } | undefined;
-			setKeyError(body?.error ?? "Could not start browser sign-in. Try again.");
+			setKeyError(body?.error ?? t("setup.browserStartFailed"));
 			return;
 		}
 		const body = (await res.json().catch(() => null)) as { authUrl?: string } | null;
 		if (!body?.authUrl) {
-			setKeyError("Could not start browser sign-in.");
+			setKeyError(t("setup.browserStartFailedBare"));
 			return;
 		}
 		setConnectAuthUrl(body.authUrl);
@@ -512,7 +516,7 @@ function OpenSetupDialog({ onClose, onDone, standardMode = STANDARD_USER_SETTING
 		onSave={() => void saveKey()}
 	/>;
 
-	const title = standardMode && stage === "keys" ? "Sign in to Ignoro" : "Set up your models";
+	const title = standardMode && stage === "keys" ? t("setup.title.signIn") : t("setup.title.models");
 
 	return <HostDialog open onClose={() => { onClose(); return "closed"; }} aria-label={title}
 		backdropProps={{ className: "fixed inset-0 z-50 flex items-center justify-center bg-background/80", "data-testid": "setup-backdrop" }}
@@ -521,10 +525,10 @@ function OpenSetupDialog({ onClose, onDone, standardMode = STANDARD_USER_SETTING
 			onClick={(e) => e.stopPropagation()} />}>
 				<header className="flex h-15 shrink-0 items-center gap-3 border-b border-border px-5">
 					<h2 className="font-title text-2xl tracking-tight">{title}</h2>
-					<Hint label="Close" binding="escape" side="left">
+					<Hint label={t("common.close")} binding="escape" side="left">
 <button
 						type="button"
-						aria-label="Close setup"
+						aria-label={t("setup.closeAria")}
 						data-testid="setup-close"
 						onClick={onClose}
 						className="ml-auto text-muted-foreground transition-colors hover:text-foreground"
@@ -536,17 +540,17 @@ function OpenSetupDialog({ onClose, onDone, standardMode = STANDARD_USER_SETTING
 
 				{failed && (
 					<p role="alert" data-testid="setup-catalog-error" className="px-6 py-3 text-sm text-foreground">
-						Model catalog could not be loaded. Check the connection and retry. <button type="button" data-testid="setup-retry" className="underline" onClick={refresh}>Retry</button>
+						{t("settings.agent.catalogFailed")} <button type="button" data-testid="setup-retry" className="underline" onClick={refresh}>{t("settings.agent.retry")}</button>
 					</p>
 				)}
 				{stage === "loading" ? (
-					!failed && <p data-testid="setup-stage-loading" role="status" className="px-6 py-5 text-xs text-muted-foreground">Loading models…</p>
+					!failed && <p data-testid="setup-stage-loading" role="status" className="px-6 py-5 text-xs text-muted-foreground">{t("settings.modelMenu.loadingModels")}</p>
 				) : stage === "keys" ? (
 					<div className="flex flex-col px-6 py-5">{keysBody}</div>
 				) : (
 					<div className="flex flex-col gap-4 overflow-y-auto px-6 py-5" data-testid="setup-stage-pickers">
 						<p className="text-xs text-muted-foreground">
-							Pick the model for each tier. All three are required before chats can start.
+							{t("setup.pickTierLead")}
 						</p>
 						{SLOT_ORDER.map((slot) => {
 							const entry = picked[slot];
@@ -561,30 +565,30 @@ function OpenSetupDialog({ onClose, onDone, standardMode = STANDARD_USER_SETTING
 							return (
 								<div key={slot} data-testid={`setup-slot-${slot}`} className="flex flex-col gap-1.5">
 									<span className="flex items-center gap-1.5">
-										<span className="font-ui text-sm text-foreground">{SLOT_META[slot].label}</span>
+										<span className="font-ui text-sm text-foreground">{t(SLOT_META[slot].label)}</span>
 										{!catalog?.slots?.[slot]?.model && !picked[slot] && (
 											<span
 												data-testid={`setup-needed-${slot}`}
 												className="rounded-sm border border-border px-1 py-0.5 text-[10px] font-normal tracking-wide text-muted-foreground"
 											>
-												needed
+												{t("setup.needed")}
 											</span>
 										)}
 									</span>
-									<span className="text-xs text-muted-foreground/70">{SLOT_META[slot].roster}</span>
+									<span className="text-xs text-muted-foreground/70">{t(SLOT_META[slot].roster)}</span>
 									{slot !== "strong" && <><ChatGPTBackgroundAccess provider={entry?.provider} /><NativeSubscriptionBackgroundAccess provider={entry?.provider} /></>}
 									<div className="flex items-center gap-2">
 										<div className="relative flex-1">
-											<Hint label={entry ? `${entry.provider}:${entry.id}` : "Pick a model…"}>
+											<Hint label={entry ? `${entry.provider}:${entry.id}` : t("setup.pickModel")}>
 											<button
 												type="button"
-												aria-label={`${SLOT_META[slot].label} model`}
+												aria-label={t("settings.agent.slotModelAria", { slot: t(SLOT_META[slot].label) })}
 												data-testid={`setup-trigger-${slot}`}
 												aria-expanded={openMenu?.slot === slot && openMenu.kind === "model"}
 												onClick={() => setOpenMenu(openMenu?.slot === slot && openMenu.kind === "model" ? null : { slot, kind: "model" })}
 												className="flex h-7 min-w-40 w-full items-center gap-1 rounded-sm border border-border bg-background px-1.5 font-ui text-xs text-foreground transition-colors hover:border-muted-foreground/50"
 											>
-												<span className="min-w-0 flex-1 truncate">{entry ? prettyModel(entry.id) : "Pick a model…"}</span>
+												<span className="min-w-0 flex-1 truncate">{entry ? prettyModel(entry.id) : t("setup.pickModel")}</span>
 												<span aria-hidden className="text-muted-foreground">
 													▾
 												</span>
@@ -626,7 +630,7 @@ function OpenSetupDialog({ onClose, onDone, standardMode = STANDARD_USER_SETTING
 															}));
 															setOpenMenu(null);
 														}}
-														footer={slotCatalog && slotCatalog.length === 0 && slot === "vision" ? "No image-capable models. Add a provider key with access to a vision model." : undefined}
+														footer={slotCatalog && slotCatalog.length === 0 && slot === "vision" ? t("setup.visionMenuEmpty") : undefined}
 													/>
 												</MenuShell>
 											)}
@@ -636,7 +640,7 @@ function OpenSetupDialog({ onClose, onDone, standardMode = STANDARD_USER_SETTING
 										<div className="relative">
 											<button
 												type="button"
-												aria-label={`${SLOT_META[slot].label} thinking`}
+												aria-label={t("settings.agent.slotThinkingAria", { slot: t(SLOT_META[slot].label) })}
 												data-testid={`setup-thinking-${slot}`}
 												aria-expanded={openMenu?.slot === slot && openMenu.kind === "thinking"}
 												disabled={!entry}
@@ -683,7 +687,7 @@ function OpenSetupDialog({ onClose, onDone, standardMode = STANDARD_USER_SETTING
 								onClick={() => void save()}
 								className="rounded-sm border border-border bg-background px-3 py-1.5 font-ui text-xs text-foreground transition-colors hover:border-muted-foreground/50 disabled:cursor-not-allowed disabled:opacity-40"
 							>
-								{saving ? "Saving…" : "Save models"}
+								{saving ? t("settings.keys.pinsSaving") : t("setup.saveModels")}
 							</button>
 							{error && <p className="text-xs text-error">{error}</p>}
 						</div>

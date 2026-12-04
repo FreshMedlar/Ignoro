@@ -3,6 +3,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { ArrowRightIcon, CornerDownLeftIcon, SquareIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/i18n";
 import { PathInput } from "@/components/path-input";
 import { AttachFilesButton } from "@/components/attach-files-button";
 import { useOptionalInteractionLayers } from "./interaction-layers";
@@ -78,6 +79,7 @@ export function ChatSessionComposer({
 	onNext?: () => void;
 	pendingInput?: boolean;
 }) {
+	const t = useT();
 	const [draft, setDraft] = useState(value);
 	useLayoutEffect(() => { setDraft(value); }, [revision, value]);
 	const canSend = sendAllowed && (draft.trim().length > 0 || dictationActive || pendingInput);
@@ -97,7 +99,7 @@ export function ChatSessionComposer({
 			autoFocus={autoFocus}
 			inputRef={inputRef}
 			onEscape={onEscape}
-			placeholder={placeholder}
+			placeholder={placeholder ?? t("composer.placeholder")}
 			nextProblem={nextProblem}
 			onNext={onNext}
 		/>
@@ -114,7 +116,7 @@ export function Composer({
 	autoFocus,
 	inputRef,
 	onEscape,
-	placeholder = "Ask, answer, or steer the lesson…",
+	placeholder = undefined,
 	nextProblem = false,
 	onNext,
 	defaultDropTarget = true,
@@ -148,6 +150,7 @@ export function Composer({
 	defaultDropTarget?: boolean;
 	fileInsertion?: boolean;
 }) {
+	const t = useT();
 	const controller = useOptionalInteractionLayers();
 	const act = () => {
 		const action = enterAction({ busy, canSend, nextProblem });
@@ -193,7 +196,7 @@ export function Composer({
 						act();
 					}
 				}}
-				placeholder={placeholder}
+				placeholder={placeholder ?? t("composer.placeholder")}
 				autoFocus={autoFocus}
 				className="field-sizing-content lh-input max-h-48 min-h-10 flex-1 resize-none bg-transparent px-2.5 py-2 outline-none placeholder:text-muted-foreground"
 			/>
@@ -216,7 +219,7 @@ export function Composer({
 					<button
 						type="submit"
 						data-testid="next-problem-button"
-						aria-label="Next problem"
+						aria-label={t("composer.nextProblem")}
 						className="flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-[10px] bg-success px-4 font-ui text-xs font-medium uppercase tracking-wide text-background transition-colors hover:bg-success/85"
 					>
 						Next problem

@@ -610,7 +610,7 @@ describe("AnsweredCard: the explain variant", () => {
 // ─── probe-phase naming (owner, 2026-10-09): the probe/recall rename —
 //     both surfaces carry the tool's OWN name ────────────────────────────
 
-describe("probe-phase naming: Probe/Recall labels", () => {
+describe("probe-phase naming: Probe/Open answer labels", () => {
 	it("the dock labels a probe quiz as Probe (composer surface)", () => {
 		const html = renderDock({ toolName: "probe", toolCallId: "p1", input: quizInput as never });
 		assert.match(html, /Probe/, "the chip carries the tool's own name");
@@ -618,9 +618,9 @@ describe("probe-phase naming: Probe/Recall labels", () => {
 		assert.match(html, /Which planet is closest to the sun\?/, "still a quiz-shaped card");
 	});
 
-	it("the dock labels a recall question as Recall", () => {
+	it("the dock labels a recall question as Open answer", () => {
 		const html = renderDock({ toolName: "recall", toolCallId: "r1", input: { question: "Explain the chain rule.", correctAnswer: "Outer function times the derivative of the inner." } as never });
-		assert.match(html, /Recall/);
+		assert.match(html, /Open answer/);
 		assert.ok(!html.includes(">Explain<"), "not the teach label");
 	});
 
@@ -641,7 +641,7 @@ describe("probe-phase naming: Probe/Recall labels", () => {
 		assert.ok(!html.includes(">Quiz<"), "not the teach label");
 	});
 
-	it("an answered recall labels Recall", () => {
+	it("an answered recall labels Open answer", () => {
 		const recallQD: QuestionData = {
 			id: "r2",
 			kind: "explain",
@@ -652,7 +652,7 @@ describe("probe-phase naming: Probe/Recall labels", () => {
 			createdAt: new Date().toISOString(),
 		};
 		const html = renderToStaticMarkup(<AnsweredCard answer={buildAnswer(recallQD, { text: "A hand-wave." }, "recall")} />);
-		assert.match(html, /Recall/);
+		assert.match(html, /Open answer/);
 		assert.ok(!html.includes(">Explain<"), "not the teach label");
 	});
 

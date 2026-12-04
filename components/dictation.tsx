@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2Icon, MicIcon } from "lucide-react";
 import { useSettingsDialog } from "@/components/settings/settings-dialog";
 import { Hint } from "@/components/ui/hint";
-import { deepgramListenUrl, type DictationLanguage } from "@/src/core";
+import { deepgramListenUrl, translate, DEFAULT_LOCALE, type DictationLanguage, type Locale, type MessageKey } from "@/src/core";
+import { useLocale } from "@/components/i18n";
 import { useDictationLanguage } from "@/components/dictation-preference";
 import { setDictationActive } from "@/components/dictation-state";
 import { dispatchFocusedPluginShortcut } from "@/components/plugin-input-focus";
@@ -111,6 +112,27 @@ export const DEEPGRAM_KEY_ID = "DEEPGRAM_API_KEY";
  * it and deep-links Settings → Keys → the Deepgram row. */
 export const DICTATION_KEYLESS = "Dictation needs a Deepgram key";
 export const DICTATION_ACTIVE_ELSEWHERE = "Dictation is active elsewhere";
+
+/** Known dictation error literals → their keys: the error travels through
+ *  state as a string, so the render sites map the known ones (the constants
+ *  above and the fixed fallbacks) and render anything else verbatim, like
+ *  the side thread's dictation title does. */
+const DICTATION_ERROR_KEYS: Record<string, MessageKey> = {
+	[DICTATION_KEYLESS]: "dict.needsKey",
+	[DICTATION_ACTIVE_ELSEWHERE]: "dict.activeElsewhere",
+	"Dictation transcript could not be applied": "dict.applyFailed",
+	"Deepgram reconnect failed": "dict.reconnectFailed",
+	"Dictation language unavailable": "dict.languageUnavailable",
+	"Microphone permission denied": "dict.micDenied",
+	"Dictation transcript delivery canceled": "dict.deliveryCanceled",
+};
+
+/** The localized text for a dictation error string (English default for the
+ *  exported-constant pins). */
+export function dictationErrorText(error: string, locale: Locale = DEFAULT_LOCALE): string {
+	const key = DICTATION_ERROR_KEYS[error];
+	return key ? translate(locale, key) : error;
+}
 
 // Mounted controllers do not claim capture. Only start() acquires the single
 // window-wide owner, synchronously, before settings/mic/token awaits.
@@ -758,6 +780,7 @@ export function useDictation({ append, destination = "primary", disabled = false
  */
 export function DictationBar({ dictation, disabled = false }: { dictation: Dictation; disabled?: boolean }) {
 	const { phase, error, levelRef, toggle, active, clearError, blocked } = dictation;
+	const { locale, t } = useLocale();
 	const { open: openSettings } = useSettingsDialog();
 	/** The keyless click (zero-keys wave, owner dictation trio): the errored
 	 *  idle button deep-links Settings → Keys → the Deepgram row and clears
@@ -809,7 +832,7 @@ export function DictationBar({ dictation, disabled = false }: { dictation: Dicta
 		return (
 			<Hint
 				// The error line truncates in the button; its tooltip reveals it.
-				label={error ?? "Dictate"}
+				label={error ? dictationErrorText(error, locale) : t("dict.idle")}
 				action={error ? undefined : "toggle-dictation"}
 				side="top"
 			>
@@ -824,12 +847,12 @@ export function DictationBar({ dictation, disabled = false }: { dictation: Dicta
 						}
 					}}
 					disabled={disabled || blocked}
-					aria-label={error ? `Dictation failed: ${error}` : "Start dictation"}
+					aria-label={error ? t("dict.failedAria", { error: dictationErrorText(error, locale) }) : t("dict.start")}
 					data-testid="dictation-toggle"
 					className="flex h-7 w-full items-center justify-center gap-1.5 rounded-md border border-border/50 bg-card/50 text-xs text-muted-foreground/70 shadow-lg backdrop-blur transition-colors hover:border-border hover:text-muted-foreground"
 				>
 					<MicIcon className="size-3.5" />
-					<span className="max-w-full truncate">{error ?? "Dictate"}</span>
+					<span className="max-w-full truncate">{error ? dictationErrorText(error, locale) : t("dict.idle")}</span>
 				</button>
 			</Hint>
 		);
@@ -837,17 +860,17 @@ export function DictationBar({ dictation, disabled = false }: { dictation: Dicta
 
 	return (
 		<div className="flex w-full min-w-0 items-center gap-2" data-testid="dictation-bar">
-			<Hint label="Stop dictation (Esc)" side="top">
+			<Hint label={t("dict.stopAria")} side="top">
 				<button
 					type="button"
 					onClick={toggle}
 					disabled={phase === "stopping"}
-					aria-label="Stop dictation"
+					aria-label={t("dict.stop")}
 					data-testid="dictation-toggle"
 					className="flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-destructive/10 px-2 text-xs font-medium text-destructive transition-colors hover:bg-destructive/20"
 				>
 					{phase === "stopping" ? <Loader2Icon className="size-3.5 animate-spin" /> : <MicIcon className="size-3.5" />}
-					Stop
+					{t("dict.stopShort")}
 				</button>
 			</Hint>
 			<span className="size-1.5 shrink-0 animate-pulse rounded-full bg-destructive" aria-hidden />

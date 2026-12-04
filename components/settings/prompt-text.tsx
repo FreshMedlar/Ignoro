@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import { HostMarkdown } from "@/components/host-markdown";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/i18n";
 
 export function PromptText({ text, preview, fieldRef, onChange, busy }: {
 	text: string;
@@ -12,6 +13,7 @@ export function PromptText({ text, preview, fieldRef, onChange, busy }: {
 	busy?: boolean;
 }) {
 	const gutter = useRef<HTMLDivElement>(null);
+	const t = useT();
 	const lines = text.split(/\r\n|\r|\n/);
 	const wrapping = "whitespace-pre-wrap [overflow-wrap:anywhere]";
 	function syncGutter(field: HTMLTextAreaElement) {
@@ -57,7 +59,7 @@ export function PromptText({ text, preview, fieldRef, onChange, busy }: {
 				/>
 			</div>
 		</div>
-		{preview && <div className="h-full overflow-auto p-4" tabIndex={0} aria-label="Rendered Markdown">
+		{preview && <div className="h-full overflow-auto p-4" tabIndex={0} aria-label={t("settings.promptDialog.renderedAria")}>
 			<HostMarkdown text={text} />
 		</div>}
 	</div>;

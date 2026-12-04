@@ -38,8 +38,8 @@ describe("resolveSettings", () => {
 
 	it("null record (first boot): non-model knobs land on factory defaults; every model view is EMPTY", () => {
 		const eff = resolveSettings(null);
-		assert.deepEqual(eff.general, { autoUpdate: true });
-		assert.deepEqual(eff.agent.tools, {});
+		assert.deepEqual(eff.general, { autoUpdate: true, language: "en" });
+		assert.deepEqual(eff.agent.tools, { demo: false });
 		assert.deepEqual(eff.agent.prompts, {});
 		assert.deepEqual(eff.agent.search, {});
 		// BYOK (owner, 2026-09-22): no factory floor — every role undefined,
@@ -86,7 +86,7 @@ describe("resolveSettings", () => {
 			thinkingLevel: undefined,
 		});
 		assert.deepEqual(eff.agent.search, { engine: "tavily" });
-		assert.deepEqual(eff.agent.tools, { research: false });
+		assert.deepEqual(eff.agent.tools, { research: false, demo: false });
 		assert.deepEqual(eff.agent.prompts, { "system-prompt.md": true });
 		assert.equal(eff.appearance.theme, "rose-pine-dawn");
 		assert.deepEqual(eff.appearance.colors, { warning: "#eeeeee" });

@@ -1,6 +1,6 @@
 /**
  * First paint follows the theme end to end: the record and the theme
- * files on a temp LH_DATA_DIR → readThemeBoot (exactly what app/layout.tsx
+ * files on a temp LH_DATA_DIR → readBoot (exactly what app/layout.tsx
  * spreads on <html>; the layout itself imports CSS and next/font, so it
  * cannot load under tsx) → the server-rendered <html>. And the status
  * chrome speaks the theme's tokens.
@@ -18,14 +18,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 const TMP_DATA = fs.mkdtempSync(path.join(os.tmpdir(), "lh-layout-theme-"));
 process.env.LH_DATA_DIR = TMP_DATA;
 
-const { readThemeBoot, writeSettingsRecord, themeStore } = await import("../src/server/index.ts");
+const { readBoot, writeSettingsRecord, themeStore } = await import("../src/server/index.ts");
 const { AnsweredCard } = await import("../components/answered-card.tsx");
 
 after(() => fs.rmSync(TMP_DATA, { recursive: true, force: true }));
 
 /** The <html> the layout renders from a boot (className + style). */
 function html(): string {
-	const { theme, vars } = readThemeBoot();
+	const { theme, vars } = readBoot();
 	return renderToStaticMarkup(
 		<html className={theme.mode} style={vars as React.CSSProperties}>
 			<body />
