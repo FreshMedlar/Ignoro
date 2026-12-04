@@ -376,6 +376,7 @@ export function PlanDiagram({
 						: {}),
 			}}
 			role="img"
+			data-plan-svg=""
 			aria-label={t("plan.diagram")}
 		>
 			<defs>
