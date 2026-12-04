@@ -62,16 +62,18 @@ Commit style: small feature commits, message trailer
    - sentences interrupted by `<code>`/links were split into
      `install2a/2b/2c`-style fragments with the punctuation in JSX.
 
-   Remaining:
-   - `components/settings/keys-section.tsx` (42)
-   - `components/settings/chatgpt-connection.tsx` (33)
-   - `components/settings/model-menu.tsx` (21)
-   - `components/settings/subscription-connections.tsx` (20)
-   - `components/settings/keyboard-section.tsx` (16)
-   - `components/settings/prompt-segment-dialog.tsx` (13)
-   - smaller: `search-menu-list.tsx`, `theme-cards.tsx`
-     (`connection-controls.tsx` holds no copy — the `"Connect"` match is an
-     internal variant check)
+   Also done: `keys-section.tsx`, `chatgpt-connection.tsx`,
+   `model-menu.tsx`, `subscription-connections.tsx`, `keyboard-section.tsx`,
+   `theme-cards.tsx`, `prompt-segment-dialog.tsx`. `search-menu-list.tsx`
+   and `connection-controls.tsx` hold no copy of their own (they take it as
+   props / compare an internal variant string). **Item 1 is complete.**
+
+   Residual English inside Settings, deliberate:
+   - the keymap registry's action labels (`src/core/keyboard.ts`) — core
+     data, not shell copy;
+   - provider/plugin names, theme names and `promptSegmentName`'s
+     path-derived titles;
+   - server- and bridge-provided error strings (owner scope).
    The dialog shell (nav labels, titles, chrome) is already done —
    `components/settings/settings-dialog.tsx`.
 
