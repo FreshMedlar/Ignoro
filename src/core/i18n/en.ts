@@ -883,6 +883,63 @@ export const en = {
 	"pluginView.settingsHint": "Plugin settings",
 	"pluginQuestion.yourThinking": "Your thinking",
 	"pluginQuestion.submitAnswer": "Submit answer",
+	// ─── session find ─────────────────────────────────────────────────────
+	"find.barAria": "Session Find",
+	"find.inputAria": "Find in session",
+	"find.placeholder": "Find in session…",
+	"find.previousAria": "Previous match",
+	"find.previousTitle": "Previous match (Shift+Enter)",
+	"find.nextAria": "Next match",
+	"find.nextTitle": "Next match (Enter)",
+	"find.closeAria": "Close Find",
+	"find.closeTitle": "Close Find (Esc)",
+	// ─── citation comments ────────────────────────────────────────────────
+	"citation.dialogAria": "Edit citation comment",
+	"citation.commentAria": "Comment on selected text",
+	"citation.commentDescription": "Enter to save the citation comment; Command/Ctrl+Enter to save and send; Shift+Enter for a new line.",
+	"citation.commentPlaceholder": "Add an optional comment...",
+	"citation.maxChars": "Comments can contain up to 8,000 characters.",
+	"citation.shortenComment": "Shorten comment",
+	"citation.cancel": "Cancel",
+	// ─── source folders ───────────────────────────────────────────────────
+	"sourceFolder.namePlaceholder": "Folder name",
+	"sourceFolder.nameAria": "Source or folder name",
+	"sourceFolder.renameTitle": "Rename",
+	// ─── attachments ──────────────────────────────────────────────────────
+	"attach.hint": "Attach files or a folder",
+	"attach.buttonAria": "Attach files",
+	"attach.files": "Files",
+	"attach.folder": "Folder",
+	"attach.chooseFolderFailed": "Could not choose a folder. Try again.",
+	// ─── submitted images / startup / selection / reading ─────────────────
+	"submitted.openAria": "Open submitted image fullscreen",
+	"startup.closeAria": "Close announcement",
+	"selectionToolbar.aria": "Selection actions",
+	"reading.placeholder": "Whatever comes to mind as you read.",
+	// ─── notes import ─────────────────────────────────────────────────────
+	"notes.hint": "Extract files into the graph",
+	"notes.extractFiles": "Extract files…",
+	"notes.extracting": "Extracting…",
+	"notes.composerHint": "For lessons, attach material to a session instead.",
+	// ─── dictation language ───────────────────────────────────────────────
+	"dictLang.triggerHint": "Dictation language: {label}",
+	"dictLang.searchAria": "Search dictation languages",
+	"dictLang.searchPlaceholder": "Search languages…",
+	"dictLang.empty": "No languages match.",
+	// ─── sidebar / markdown branches ──────────────────────────────────────
+	"nav.practiceSessionAria": "Practice session",
+	"md.previousBranch": "Previous branch",
+	"md.nextBranch": "Next branch",
+	// ─── settings: prompt dialog preview ──────────────────────────────────
+	"settings.promptDialog.renderedAria": "Rendered Markdown",
+	// ─── source deletion dialog ───────────────────────────────────────────
+	"delSource.aria": "Delete sources",
+	"delSource.title": "Delete selected sources and folders?",
+	"delSource.contributions": "Removes these sources’ contributions to propositions and reasoning chains. Knowledge supported by other sources survives; knowledge supported only by these sources is removed.",
+	"delSource.records": "Imported source records are removed, but original files on disk are never changed. Selected folders are removed only when empty; folders needed by kept sessions remain.",
+	"delSource.sessionOne": "Also delete the {n} selected session",
+	"delSource.sessionsMany": "Also delete the {n} selected sessions",
+	"delSource.sessionsHint": "Unchecked, conversations stay in their current folders and can be extracted again. Either way, their graph contributions and extraction coverage are cleared. Checking this also permanently deletes their messages and background jobs.",
 } as const;
 
 /** Every translation key in the app. */

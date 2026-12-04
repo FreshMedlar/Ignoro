@@ -877,4 +877,61 @@ export const it: Record<MessageKey, string> = {
 	"pluginView.settingsHint": "Impostazioni del plugin",
 	"pluginQuestion.yourThinking": "Il tuo ragionamento",
 	"pluginQuestion.submitAnswer": "Invia la risposta",
+	// ─── session find ─────────────────────────────────────────────────────
+	"find.barAria": "Ricerca nella sessione",
+	"find.inputAria": "Trova nella sessione",
+	"find.placeholder": "Trova nella sessione…",
+	"find.previousAria": "Corrispondenza precedente",
+	"find.previousTitle": "Corrispondenza precedente (Maiusc+Invio)",
+	"find.nextAria": "Corrispondenza successiva",
+	"find.nextTitle": "Corrispondenza successiva (Invio)",
+	"find.closeAria": "Chiudi la ricerca",
+	"find.closeTitle": "Chiudi la ricerca (Esc)",
+	// ─── citation comments ────────────────────────────────────────────────
+	"citation.dialogAria": "Modifica il commento della citazione",
+	"citation.commentAria": "Commenta il testo selezionato",
+	"citation.commentDescription": "Invio per salvare il commento alla citazione; Cmd/Ctrl+Invio per salvare e inviare; Maiusc+Invio per una nuova riga.",
+	"citation.commentPlaceholder": "Aggiungi un commento facoltativo...",
+	"citation.maxChars": "I commenti possono contenere fino a 8.000 caratteri.",
+	"citation.shortenComment": "Accorcia il commento",
+	"citation.cancel": "Annulla",
+	// ─── source folders ───────────────────────────────────────────────────
+	"sourceFolder.namePlaceholder": "Nome della cartella",
+	"sourceFolder.nameAria": "Nome della fonte o della cartella",
+	"sourceFolder.renameTitle": "Rinomina",
+	// ─── attachments ──────────────────────────────────────────────────────
+	"attach.hint": "Allega file o una cartella",
+	"attach.buttonAria": "Allega file",
+	"attach.files": "File",
+	"attach.folder": "Cartella",
+	"attach.chooseFolderFailed": "Impossibile scegliere la cartella. Riprova.",
+	// ─── submitted images / startup / selection / reading ─────────────────
+	"submitted.openAria": "Apri l'immagine inviata a schermo intero",
+	"startup.closeAria": "Chiudi l'annuncio",
+	"selectionToolbar.aria": "Azioni di selezione",
+	"reading.placeholder": "Tutto ciò che ti passa per la mente mentre leggi.",
+	// ─── notes import ─────────────────────────────────────────────────────
+	"notes.hint": "Estrai i file nella mappa",
+	"notes.extractFiles": "Estrai i file…",
+	"notes.extracting": "Estrazione…",
+	"notes.composerHint": "Per le lezioni, allega il materiale a una sessione.",
+	// ─── dictation language ───────────────────────────────────────────────
+	"dictLang.triggerHint": "Lingua di dettatura: {label}",
+	"dictLang.searchAria": "Cerca le lingue di dettatura",
+	"dictLang.searchPlaceholder": "Cerca lingue…",
+	"dictLang.empty": "Nessuna lingua corrisponde.",
+	// ─── sidebar / markdown branches ──────────────────────────────────────
+	"nav.practiceSessionAria": "Sessione di pratica",
+	"md.previousBranch": "Ramo precedente",
+	"md.nextBranch": "Ramo successivo",
+	// ─── settings: prompt dialog preview ──────────────────────────────────
+	"settings.promptDialog.renderedAria": "Markdown renderizzato",
+	// ─── source deletion dialog ───────────────────────────────────────────
+	"delSource.aria": "Elimina le fonti",
+	"delSource.title": "Eliminare le fonti e le cartelle selezionate?",
+	"delSource.contributions": "Rimuove il contributo di queste fonti a proposizioni e catene di ragionamento. La conoscenza supportata da altre fonti sopravvive; quella supportata solo da queste fonti viene rimossa.",
+	"delSource.records": "Le registrazioni delle fonti importate vengono rimosse, ma i file originali sul disco non vengono mai modificati. Le cartelle selezionate vengono rimosse solo se vuote; le cartelle necessarie alle sessioni conservate restano.",
+	"delSource.sessionOne": "Elimina anche la sessione selezionata",
+	"delSource.sessionsMany": "Elimina anche le {n} sessioni selezionate",
+	"delSource.sessionsHint": "Se lasciata deselezionata, le conversazioni restano nelle loro cartelle e possono essere estratte di nuovo. In entrambi i casi, il loro contributo alla mappa e la copertura dell'estrazione vengono cancellati. Selezionandola, anche i loro messaggi e lavori in background vengono eliminati definitivamente.",
 };
