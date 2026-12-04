@@ -555,6 +555,25 @@ export const en = {
 	"settings.claude.checkScope": "Checks installation/version only—not authentication, model access, or quota. Claude Code controls billing. Requires v{version}+.",
 	"settings.claude.setup": "Setup ↗",
 	"settings.claude.verifyClaims": "Verify AI claims independently—they may be inaccurate, incomplete, misleading, or outdated.",
+	// ─── settings: model, provider and font pickers ───────────────────────
+	"settings.modelMenu.unpriced": "Unpriced",
+	"settings.modelMenu.searchModels": "Search models…",
+	"settings.modelMenu.loadingModels": "Loading models…",
+	"settings.modelMenu.noModels": "No models match.",
+	"settings.modelMenu.cliBilling": "CLI billing",
+	"settings.modelMenu.billingClaudeTitle": "Billing is determined by your Claude Code configuration; Ignoro does not estimate it.",
+	"settings.modelMenu.subscriptionTitle": "Subscription connection",
+	"settings.modelMenu.priceTitle": "USD per 1M tokens in/out",
+	"settings.modelMenu.priceUnavailable": "Price unavailable",
+	"settings.modelMenu.subscriptionSuffix": "{label} (subscription)",
+	"settings.modelMenu.noThinking": "No thinking levels.",
+	"settings.modelMenu.searchProviders": "Search providers…",
+	"settings.modelMenu.noProviders": "No providers match.",
+	"settings.modelMenu.searchFonts": "Search fonts…",
+	"settings.modelMenu.loadingFonts": "Loading fonts…",
+	"settings.modelMenu.fontDefault": "default",
+	"settings.modelMenu.fontUse": "Use “{family}”",
+	"settings.modelMenu.fontCustom": "custom",
 } as const;
 
 /** Every translation key in the app. */
