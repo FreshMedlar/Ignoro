@@ -44,19 +44,34 @@ Commit style: small feature commits, message trailer
 
 ## TODO
 
-1. **Settings section bodies** (~300 strings; keys prefixed `settings.*`):
-   - `components/settings/agent-section.tsx` (61)
-   - `components/settings/appearance-section.tsx` (49)
+1. **Settings section bodies** (~300 strings; keys prefixed `settings.*`).
+
+   Done (this batch): `agent-section.tsx`, `appearance-section.tsx` (both
+   sections it hosts), `plugins-section.tsx`, `prompt-segment-row.tsx`,
+   `cache-retention-menu.tsx`, `update-settings.tsx`,
+   `claude-code-status.tsx`. Settings dictionaries now hold 508 keys each.
+   Patterns used, reuse them:
+   - module-level label maps hold `MessageKey`s (`SLOT_META`,
+     `COLOR_LABELS`, `CATALOG_REFRESH_MESSAGES`, the cache menu's `OPTIONS`)
+     and the component calls `t(...)`; internal names like the tool ids or
+     `promptSegmentName`'s path-derived titles stay verbatim.
+   - exported pure label helpers take the optional locale
+     (`sectionedSegments`, `composeWorkerRequestConcurrency`,
+     `transcriptWidthLabel`, `cacheRetentionLabel`, `updateStatusText`,
+     `claudeCodeStatusLabel`) so their English-pinned tests stay green.
+   - sentences interrupted by `<code>`/links were split into
+     `install2a/2b/2c`-style fragments with the punctuation in JSX.
+
+   Remaining:
    - `components/settings/keys-section.tsx` (42)
    - `components/settings/chatgpt-connection.tsx` (33)
    - `components/settings/model-menu.tsx` (21)
    - `components/settings/subscription-connections.tsx` (20)
    - `components/settings/keyboard-section.tsx` (16)
-   - `components/settings/plugins-section.tsx` (15)
-   - `components/settings/prompt-segment-dialog.tsx` (13) + `prompt-segment-row.tsx`
-   - smaller: `cache-retention-menu.tsx`, `connection-controls.tsx`,
-     `claude-code-status.tsx`, `search-menu-list.tsx`, `update-settings.tsx`,
-     `theme-cards.tsx`
+   - `components/settings/prompt-segment-dialog.tsx` (13)
+   - smaller: `search-menu-list.tsx`, `theme-cards.tsx`
+     (`connection-controls.tsx` holds no copy — the `"Connect"` match is an
+     internal variant check)
    The dialog shell (nav labels, titles, chrome) is already done —
    `components/settings/settings-dialog.tsx`.
 
