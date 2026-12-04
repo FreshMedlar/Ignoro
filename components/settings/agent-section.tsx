@@ -32,8 +32,10 @@
  * engine's auto-activation).
  *
  * Tools — the owner's final list (2026-09-19): research, demo, visual, pdf.
- * Absent key = enabled in the schema; the UI writes explicit booleans for
- * all four (simpler to reason about, sanitize-equivalent).
+ * The UI writes explicit booleans for all four (simpler to reason about,
+ * sanitize-equivalent). Absent key = enabled, EXCEPT demo, which is opt-in
+ * (owner 2026-12-04: it is the one tool that burns credits per run) — its
+ * row says so in the hint line and `toolEnabledByDefault` owns the answer.
  *
  * Prompts: GET /api/settings/prompts segments — Teacher, Prober, Practice,
  * then Shared LAST. The server returns each agent's actual segments,
@@ -71,6 +73,7 @@ import {
 	resolveSettings,
 	translate,
 	isFileAccessFolder,
+	toolEnabledByDefault,
 	type AgentSettings,
 	type CompactionSettings,
 	type GraphSettings,
@@ -925,14 +928,19 @@ export function AgentSection({
 						</SettingsRow>
 					);
 				})()}
+				{/* The toggleable job tools. demo is the one that costs real credits
+				    per run, so its row carries the muted hint line saying so
+				    (owner 2026-12-04); it is also the one tool whose absent key
+				    means OFF (toolEnabledByDefault), unlike the other three. */}
 				{TOGGLE_TOOLS.map((id) => (
 					<SettingsRow
 						key={id}
 						label={t("settings.agent.toolRow", { tool: id })}
+						hint={id === "demo" ? t("settings.agent.demoCostHint") : undefined}
 						testid={`tool-row-${id}`}
 					>
 						<Toggle
-							checked={agent?.tools?.[id] ?? true}
+							checked={agent?.tools?.[id] ?? toolEnabledByDefault(id)}
 							label={t("settings.agent.toolToggle", { tool: id })}
 							onChange={(on) => onSectionChange(composeTool(agent, id, on))}
 						/>

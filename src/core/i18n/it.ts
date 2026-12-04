@@ -18,7 +18,7 @@ export const it: Record<MessageKey, string> = {
 
 	// ─── question card / dock ─────────────────────────────────────────────
 	"question.type.probe": "Sonda",
-	"question.type.recall": "Richiamo",
+	"question.type.recall": "Risposta aperta",
 	"question.type.prediction": "Previsione",
 	"question.type.check": "Verifica",
 	"question.type.explain": "Spiegazione",
@@ -392,7 +392,7 @@ export const it: Record<MessageKey, string> = {
 	"settings.agent.quizzingHint": "Come entrambi i tutor verificano la tua comprensione",
 	"settings.agent.quizMechanics": "Meccanica dei quiz",
 	"settings.agent.quizChoice": "Scelta multipla",
-	"settings.agent.quizFree": "Richiamo libero",
+	"settings.agent.quizFree": "Risposta aperta",
 	"settings.agent.toolRow": "Strumento: {tool}",
 	"settings.agent.toolToggle": "strumento {tool}",
 	"settings.agent.fileAccess": "Accesso ai file",
@@ -934,4 +934,5 @@ export const it: Record<MessageKey, string> = {
 	"delSource.sessionOne": "Elimina anche la sessione selezionata",
 	"delSource.sessionsMany": "Elimina anche le {n} sessioni selezionate",
 	"delSource.sessionsHint": "Se lasciata deselezionata, le conversazioni restano nelle loro cartelle e possono essere estratte di nuovo. In entrambi i casi, il loro contributo alla mappa e la copertura dell'estrazione vengono cancellati. Selezionandola, anche i loro messaggi e lavori in background vengono eliminati definitivamente.",
+	"settings.agent.demoCostHint": "Alto consumo crediti",
 };

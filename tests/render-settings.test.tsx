@@ -308,10 +308,29 @@ describe("AgentSection (thin SSR)", () => {
 		for (const id of TOGGLE_TOOLS) assert.ok(html.includes(`data-testid="tool-row-${id}"`), id);
 	});
 
-	it("tools default ON (absent key = enabled)", () => {
+	it("tools default ON — except demo, which is opt-in (owner 2026-12-04)", () => {
 		const html = renderToStaticMarkup(<AgentSection agent={undefined} models={undefined} graph={undefined} onSectionChange={() => true} onModelsChange={() => {}} />);
 		for (const id of TOGGLE_TOOLS) {
-			assert.ok(tagOf(html, `toggle-tool-${id}`).includes('aria-checked="true"'), `${id} defaults on`);
+			const expected = id === "demo" ? 'aria-checked="false"' : 'aria-checked="true"';
+			assert.ok(tagOf(html, `toggle-tool-${id}`).includes(expected), id);
+		}
+	});
+
+	it("an explicit demo: true renders on, like any other stored choice", () => {
+		const html = renderToStaticMarkup(
+			<AgentSection agent={{ tools: { demo: true } }} models={undefined} graph={undefined} onSectionChange={() => true} onModelsChange={() => {}} />,
+		);
+		assert.ok(tagOf(html, "toggle-tool-demo").includes('aria-checked="true"'), "stored-on renders on");
+		assert.ok(tagOf(html, "toggle-tool-research").includes('aria-checked="true"'), "the rest still default on");
+	});
+
+	it("only the demo row carries the credit-cost hint", () => {
+		const html = renderToStaticMarkup(<AgentSection agent={undefined} models={undefined} graph={undefined} onSectionChange={() => true} onModelsChange={() => {}} />);
+		const demoRow = html.split('data-testid="tool-row-demo"')[1]?.split('data-testid="tool-row-')[0] ?? "";
+		assert.ok(demoRow.includes("High credit usage"), "the hint rides under the demo label");
+		for (const id of TOGGLE_TOOLS.filter((tool) => tool !== "demo")) {
+			const row = html.split(`data-testid="tool-row-${id}"`)[1]?.split('data-testid="tool-row-')[0] ?? "";
+			assert.ok(!row.includes("High credit usage"), `${id} carries no cost hint`);
 		}
 	});
 

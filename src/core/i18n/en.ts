@@ -24,7 +24,7 @@ export const en = {
 
 	// ─── question card / dock ─────────────────────────────────────────────
 	"question.type.probe": "Probe",
-	"question.type.recall": "Recall",
+	"question.type.recall": "Open answer",
 	"question.type.prediction": "Prediction",
 	"question.type.check": "Check",
 	"question.type.explain": "Explain",
@@ -398,7 +398,7 @@ export const en = {
 	"settings.agent.quizzingHint": "How both tutors check your understanding",
 	"settings.agent.quizMechanics": "Quizzing mechanics",
 	"settings.agent.quizChoice": "Multiple choice",
-	"settings.agent.quizFree": "Free recall",
+	"settings.agent.quizFree": "Open answer",
 	"settings.agent.toolRow": "Tool: {tool}",
 	"settings.agent.toolToggle": "tool {tool}",
 	"settings.agent.fileAccess": "File access",
@@ -940,6 +940,7 @@ export const en = {
 	"delSource.sessionOne": "Also delete the {n} selected session",
 	"delSource.sessionsMany": "Also delete the {n} selected sessions",
 	"delSource.sessionsHint": "Unchecked, conversations stay in their current folders and can be extracted again. Either way, their graph contributions and extraction coverage are cleared. Checking this also permanently deletes their messages and background jobs.",
+	"settings.agent.demoCostHint": "High credit usage",
 } as const;
 
 /** Every translation key in the app. */

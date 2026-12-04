@@ -263,7 +263,7 @@ export function QuestionDock({
 	const canonical =
 		toolName === "probe" ? "quiz" : toolName === "recall" ? "explain" : toolName;
 	// The chip's display name carries the tool's OWN name (owner
-	// 2026-10-09): probe-phase questions label Probe/Recall in the
+	// 2026-10-09): probe-phase questions label Probe/Open answer in the
 	// composer; teach tools keep the standing labels.
 	const toolLabel = toolName === "probe" ? t("question.type.probe") : toolName === "recall" ? t("question.type.recall") : undefined;
 	// Parse, don't cast (src/core/tool-parts.ts): the model authored this
@@ -341,7 +341,7 @@ export function QuestionDockBar({
 	 *  reveal variant, but the scroll-collapse strip can still hide them. */
 	label?: string;
 	/** The chip's TOOL display name (owner 2026-10-09): probe-phase calls
-	 *  label Probe/Recall — the phase boundary visible in the composer. */
+	 *  label Probe/Open answer — the phase boundary visible in the composer. */
 	toolLabel?: string;
 }) {
 	const t = useT();

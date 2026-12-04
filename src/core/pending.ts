@@ -101,6 +101,30 @@ export const WRITABLE_TOOL_KEYS = [...TOGGLEABLE_TOOLS, "explain"] as const;
  *  name — the machinery stays generic for future toggleables. */
 export type EnabledTools = Partial<Record<string, boolean>>;
 
+/** The toggleables that start OFF (owner 2026-12-04): `demo` builds a sandbox
+ *  artifact per turn and is the one tool that burns credits noticeably, so it
+ *  is opt-in — the settings row says so and the tool stays out of the registry
+ *  until the record asks for it. Every other toggleable keeps the historical
+ *  absent = enabled. */
+export const TOOL_DEFAULT_ENABLED: Readonly<Record<string, boolean>> = { demo: false };
+
+/** Whether a tool is on when the record never chose (absent key). */
+export function toolEnabledByDefault(name: string): boolean {
+	return TOOL_DEFAULT_ENABLED[name] ?? true;
+}
+
+/** Bake the defaults into a settings record's tool map, so the resolution —
+ *  not each caller — decides what an absent key means. An explicit choice in
+ *  the record always wins; the result is concrete (every off-by-default tool
+ *  carries its boolean), which is exactly what EffectiveSettings promises. */
+export function applyToolDefaults(tools: EnabledTools = {}): Record<string, boolean> {
+	const out: Record<string, boolean> = {};
+	for (const name of new Set([...Object.keys(tools), ...Object.keys(TOOL_DEFAULT_ENABLED)])) {
+		out[name] = tools[name] ?? toolEnabledByDefault(name);
+	}
+	return out;
+}
+
 /** Drop every tool the resolved settings mark as disabled. The single
  *  filtering site every factory shares (prober/teacher). */
 export function filterEnabledTools<T>(tools: Record<string, T>, enabled?: EnabledTools): Record<string, T> {
