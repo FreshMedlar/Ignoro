@@ -1,7 +1,7 @@
 # i18n handoff — state and remaining work
 
 The UI-language feature (English/Italian) lives on branch `feat/i18n`.
-Working tree clean at `ee8e1c35`; last full-suite run **5570 tests, 5566
+Working tree clean at `8462eeb3`; last full-suite run **5570 tests, 5566
 pass, 0 fail** (4 skipped). Read `AGENTS.md` first — one rule of it governs
 this whole task: **never guess a design/wording decision, ask the owner.**
 
@@ -22,76 +22,56 @@ Done, in order (all on `feat/i18n`):
 10. `3696634f` — native subscription connections
 11. `08642bdb` — keyboard section, theme cards, prompt segment dialog
 12. `ee8e1c35` — API keys section (custom endpoint, budget pins, errors)
+13. `571b9b71` — graph view (costs panel, display settings, search, chains
+    button, empty state, context menu, detail card)
+14. `6ef33a64` — setup dialog (stages, keys screen, pickers, errors; slot
+    labels/arias reuse `settings.agent.*`, new `setup.slot*Roster` keys)
+15. `d9588126` — the handoff's ask-first surfaces (dictation bar + error
+    wiring, delete-node, abort-turn, model picker, folder filter, plugin
+    chrome/view/pickers/question dock, file-path drop zone) **plus two
+    owner-approved selector fixes** (below)
+16. `8462eeb3` — the sweep's remaining findings (session Find bar, citation
+    comments, source folder tree, attach button, submitted images, startup
+    announcement, selection toolbar, reading field, notes import, dictation
+    language, sidebar practice marker, markdown branch arrows, prompt
+    preview, delete-source dialog)
 
-**Item 1 ("settings section bodies") is complete.** Every settings file that
-held copy now renders through the translator. Dictionaries hold **691 keys
-each, 394 of them `settings.*`**.
+**Items 1–5 are complete.** The sweep grep
+(`grep -rnE 'aria-label="[A-Z]|title="[A-Z]|placeholder="[A-Z]' components/ app/`)
+is clean. Dictionaries hold **874 keys each**; `it.ts` is typed
+`Record<MessageKey, string>`, so a missing/extra key is a typecheck failure.
+
+## Owner rulings locked this round (2026-12-05)
+
+- **Formatters are not copy**: the graph view's `off` slider display, the
+  cost panel's `in`/`out` token units, and the pipeline pills' `{run.phase}`
+  stay untranslated (number-formatter family).
+- **Keyed beyond the original list** (owner approved): the node context
+  menu's `Delete` (reuses `del.delete`), the detail card's `Sessions` block,
+  the `Chains` button, the graph search (reuses `chain.search*`), and every
+  surface item 15/16 lists.
+- **Locale-coupled selectors fixed** — behavior must never key off English
+  copy: `globals.css` selects the plan SVG via `data-plan-svg` (was
+  `svg[aria-label="Plan diagram"]`, broken under Italian), and the plugin
+  knowledge picker focuses `input[data-testid="chain-table-search"]` (was
+  `input[aria-label="Search nodes"]`).
+- **Dictation errors**: known literals map to their `dict.*` keys at render
+  via `dictationErrorText(error, locale)` (the keys existed unwired);
+  unmapped `Error.message` passthroughs stay verbatim — same policy as the
+  side thread's dictation title.
+- **Plugin-authored content is still not localized** (plugin action labels,
+  plugin UI text) — only Ignoro's own chrome around it is.
 
 ## Remaining work
 
-### 2. `components/graph-view.tsx` (1748 lines, ~80 strings)
-
-The graph render panel plus the view's own chrome. Strings seen by a scan
-(re-scan before editing — the file also hosts a chat/list surface whose
-strings may already be keyed):
-
-- `Graph costs — click for details` (aria), stage rows `Extraction`, `Audit`, …
-- panel heading `Graph display settings`
-- sliders/rows: `Node size`, `Edge width`, `Arrowhead size`, `Label size`,
-  `Labels until zoom`, `Dilation`, `Blur`, `Edge alpha`, `Cluster label
-  size`, `Node repulsion`, `Edge attraction`, `Edge length`, `Central pull`,
-  `Cluster pull`, `Friction`, `Depth strength`, `Depth spacing`,
-  `Base ring radius`
-- `Background colors`, `Bitmap resolution`, `Cluster labels` (group text)
-- depth mode select: `Off`, `Vertical (up)`, `Radial (outward)`
-- search: `Search nodes` (label + aria), `Search nodes…` (placeholder),
-  `No matching nodes.` (note), `Every reasoning chain` (Hint label)
-- empty state: `Start a session to begin learning.`
-- `display={`-${…}`}` and `k`/`M`/`m`/`h`/`d` number formatters are NOT copy —
-  leave them.
-
-### 3. `components/setup-dialog.tsx` (693 lines, ~44 strings)
-
-- `SLOT_META` (labels `Strong`/`Cheap`/`Vision` + rosters) — **reuse the
-  existing `settings.agent.slot*` keys**, they are the same words as the
-  Agent section's.
-- `Provider` (aria), `Paste key…`, `{label} key` (aria)
-- `Saving…` / `Save key`, `Saving…` / `Save models`
-- `Opening browser…` / `Continue in browser`
-- `Sign in to Ignoro` / `Set up your models` (stage titles)
-- `Close` (Hint label), `Close setup` (aria)
-- `Pick a model…`, `{slot} model` / `{slot} thinking` (arias; reuse
-  `settings.agent.slotModelAria` / `slotThinkingAria`)
-- vision-menu footer `No image-capable models. Add a provider key with access
-  to a vision model.` (truncated in the scan — read the line)
-- errors: `Save failed ({status})`, `Save failed. Check your connection and
-  try again.`, `Save failed: {error}`, `Could not start browser sign-in. Try
-  again.`, `Could not start browser sign-in.`
-
-### 4. Sweep audit (after 2 and 3)
-
-```
-grep -rnE 'aria-label="[A-Z]|title="[A-Z]|placeholder="[A-Z]' components/ app/
-```
-Per hit: learner-visible → key it; chrome-internal (test ids, mode strings,
-CSS) → leave. Known remaining surface outside Settings: `components/dictation.tsx`,
-`delete-node-dialog.tsx`, `abort-turn-dialog.tsx`, `model-picker.tsx`,
-`graph-folder-filter.tsx`, `tree-presentation.tsx`, `plugin-*.tsx`,
-`file-path-drop-zone.tsx` — these were outside the handoff's original list;
-ask the owner before keying them.
-
-### 5. Tests that pin English copy
-
-Defaults kept almost every test green. One real defect was caught this way:
-`keyStatusLine` renders `…ca10 · 73 · env` — the count is a bare number, not
-`73 chars`. Run the suite, and if a test fails, fix the code, not the test.
-
 ### 6. End-to-end check (owner)
 
-`npm run dev` → Settings → General → Italiano, then click through: home, new
-session, lesson (question dock, plan, practice), side thread, artifacts,
-chain table, stats popover, delete dialogs, every settings section, and the
-first-run gate (clear `data/`; an OS locale `it*` preselects Italian).
+`npm run dev` → Settings → General → Italiano, then click through: home,
+new session, lesson (question dock, plan, practice), side thread, artifacts,
+chain table, stats popover, delete dialogs, every settings section, the
+setup dialog (fresh `data/`), the graph view (search, display-settings
+panel, cost panel, node card, folder filter), and the first-run gate (an OS
+locale `it*` preselects Italian).
 
 ### 7. Merge
 
@@ -103,37 +83,45 @@ unprompted**, do not push.
 - Source of truth: `src/core/i18n/en.ts` (`as const`); `it.ts` is typed
   `Record<MessageKey, string>`, so a missing/extra key is a typecheck
   failure. Add keys to both files, **same order**, appended at the end
-  (the last block is `settings.keys.*`).
+  (the last block is `delSource.*`).
 - Keys are flat and surface-prefixed (`question.*`, `settings.agent.*`,
-  `settings.keys.*`). Values may carry `{placeholder}` slots. Markup and
+  `graph.*`, `setup.*`). Values may carry `{placeholder}` slots. Markup and
   punctuation never belong in a value: split the sentence and keep the
   `<code>`/link/period in JSX (`install2a` / `install2b` / `install2c`).
 - Components: `const t = useT()` from `@/components/i18n`, or
   `const { locale, t } = useLocale()` when the locale is also needed.
-  Hooks must be called unconditionally at the top of the component.
+  Hooks must be called unconditionally at the top of the component (before
+  any early return).
 - **In JSX, interpolations must be wrapped: `label={t("key")}`** — bare
   `label="t(…)"` breaks the build.
 - `@/src/core` re-exports `translate`, `DEFAULT_LOCALE`, `type Locale`,
   `type MessageKey`, `type Translator`.
 - Module-level label maps hold `MessageKey`s, not copy: `SLOT_META`,
   `COLOR_LABELS`, `CATALOG_REFRESH_MESSAGES`, the cache menu's `OPTIONS`,
-  the keyboard section's `SCOPES`.
+  the keyboard section's `SCOPES`, abort-turn's `COPY`.
+- Strings that travel through state as text map back to keys at render
+  (`dictationErrorText`, the `MessageKey | null` notice states in
+  file-path-drop-zone / attach-files-button); unknown/dynamic strings
+  render verbatim.
 - Exported pure helpers take `locale: Locale = DEFAULT_LOCALE` so their
   English-pinned tests stay green: `sectionedSegments`,
   `composeWorkerRequestConcurrency`, `transcriptWidthLabel`,
   `cacheRetentionLabel`, `updateStatusText`, `claudeCodeStatusLabel`,
   `keyStatusLine`, `chatGPTNotice`, `subscriptionNotice`,
-  `subscriptionDisconnectCopy`, `replyError`.
+  `subscriptionDisconnectCopy`, `replyError`, `dictationErrorText`.
 - Exported English constants stay as provider-less defaults
-  (`CHATGPT_NOTICE`, `CHATGPT_DISCONNECT_COPY`, `CHATGPT_BACKGROUND_HINT`,
-  `COPILOT_POLICY_NOTICE`, `SUBSCRIPTION_BACKGROUND_HINT`,
-  `MANUAL_UPDATE_HINT`, `AUTO_UPDATE_HINT`, `PLUGIN_TRUST_WARNING`); the
-  JSX renders the key instead.
+  (`CHATGPT_NOTICE`, `DICTATION_KEYLESS`, `BROWSER_NOTICE`,
+  `EXTRACTION_RETRY_LINE`, `PLUGIN_TRUST_WARNING`, …); the JSX renders the
+  key instead.
+- **Never select styled/queried elements by English aria-label** — use a
+  `data-*` attribute or `data-testid` (the two selector fixes above).
 - Scope: **web-app UI text only**. Not localized (owner decision): plugin
   content/menus, Electron menus, server error text, agent prompts, model
   and provider names, theme names, `promptSegmentName`'s path-derived
-  titles, the keymap registry's action labels (`src/core/keyboard.ts`).
-  Lesson/agent prose follows the learner's written language by design.
+  titles, the keymap registry's action labels (`src/core/keyboard.ts`),
+  number/unit formatters (`k`/`M`/`m`/`h`/`d`, `off`, `in`/`out`, run
+  phases). Lesson/agent prose follows the learner's written language by
+  design.
 
 ## How a batch was done (recipe)
 
@@ -193,8 +181,11 @@ path.write_text(s)
   label to `"Connect"` broke once the label translated: pass
   `actionVariant` explicitly (`chatgpt-connection`, `subscription-connections`).
 - Identical strings in two places (`Custom endpoint`, `Paste key…`, the
-  three `replyError(value)` call sites, `Reset`) make a pair ambiguous:
-  include a neighbouring unique line, or replace the whole line set.
+  three `replyError(value)` call sites, `Reset`, both `Pick a model…`
+  sites, both `setError("Could not reach the server…")` sites) make a pair
+  ambiguous: include a neighbouring unique line, replace the whole line
+  set, or — when BOTH sites need the same key — replace all occurrences
+  deliberately.
 - Numbers and units inside a value: `keyStatusLine` keeps `{chars}` as the
   bare number; only the wrapper text is translated.
 - `npm test | tail` **hides the exit code** — the suite "passed" while a
@@ -206,6 +197,15 @@ path.write_text(s)
   Baseline: `tests 5570 / pass 5566 / fail 0`.
 - `tsx --test` is memory-hungry: a mid-run OOM kill once truncated the log
   with no summary. Run it as a background process and read the log.
+- Never edit source files while a full suite is running — `tsx` imports
+  test targets lazily, so mid-run edits corrupt the run.
+- Some files are 2-space indented (`ai-elements/message.tsx`): the
+  indent-repairing script above assumes tabs — use plain unique replaces
+  there.
+- Hook insertion anchors: several components early-return after their
+  hooks (`SourceFolderTree`, `SubmittedImages`, `PluginGraphActions`) —
+  insert `useT()` BEFORE the early return, and give the pairing script an
+  anchor unique enough to land in the right component.
 
 ## Verify after every batch
 
