@@ -23,13 +23,11 @@ green. Nothing is published.
   draft exists. `allowPrerelease` is already set, so `-ignoro.N` builds will be
   offered once a release exists.
 
-## 2. Release housekeeping — owner decision
+## 2. Release housekeeping — done
 
-- The `v0.7.1` draft holds 6 pre-merge assets (Linux + Windows, no mac) and can
-  never be published as-is. Delete it or leave it as history; it is invisible
-  to users and to the updater either way.
-- `v0.7.1` remains tagged on the remote from that aborted attempt and must
-  never be reused; the next tag is `v0.8.0-ignoro.1`.
+The stale `v0.7.1` draft (6 pre-merge assets) and its tag were removed on
+2026-12-07, locally and on the remote, so the fork carries no releases and no
+tags. `v0.8.0-ignoro.1` will be the first.
 
 ## 3. Italian for the surfaces the upstream merge brought
 

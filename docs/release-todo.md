@@ -95,9 +95,10 @@ unsigned — but required for a Gatekeeper-friendly, auto-updating mac app.
 - Linux: only the **AppImage** auto-updates; `.deb` installs must be
   reinstalled manually.
 - Never change `appId`/product name — it breaks in-place auto-updates.
-- Tags: ours are `v<upstream version>-ignoro.<n>` (`v0.8.0-ignoro.1`). The
-  `v0.8.0` tag now in this repo is upstream's, fetched so we can merge by tag —
-  it is not a fork release and must not be published as one.
+- Tags: ours are `v<upstream version>-ignoro.<n>` — the next one is
+  `v0.8.0-ignoro.1`. The fork carries no tags at all now: `v0.7.1` was retired
+  and deleted with its draft. Upstream's own tags (including `v0.8.0`) live in
+  the local clone so we can merge by tag; they are not fork releases.
 - Release notifications: only the app's own startup check. Nothing else
   announces a release, and the upstream Discord feed that arrived with the
   merge was deleted (`discord-progress.yml` only ever ran in upstream's repo).
