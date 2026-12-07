@@ -120,6 +120,20 @@ The app ("Ignoro") is a Next.js web app packaged as an Electron desktop app (ele
 | `npm run build` | Next.js production build |
 | `npm run desktop:dist` | **macOS-only** packaged build (`--mac --arm64`, Apple keychain signing); Linux/Windows packages come from CI |
 
+Packaging on Linux by hand — the same three steps CI runs, and the only way to
+exercise a real installer while the macOS runner is unavailable:
+
+```bash
+npm run build                  # plugins + next build; check $? — never pipe it
+node scripts/build-server.mjs  # standalone server into .next/standalone
+npx electron-builder --linux --x64 --publish never   # dist/Ignoro-<version>-*
+```
+
+Run it as a packaged app with
+`dist/Ignoro-<version>-x86_64.AppImage --appimage-extract-and-run --no-sandbox`
+when FUSE is unavailable; it uses `~/.config/Ignoro/data`, and `logs/main.log`
+records the loopback port, the window and the updater's result.
+
 ## Data locations (Linux)
 
 - Packaged app: `~/.config/Ignoro/data` (+ `auth.json`, `logs/`), from
