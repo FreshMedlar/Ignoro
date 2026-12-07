@@ -45,7 +45,7 @@ import { prettyModel } from "@/components/usage-format";
 import { ModelMenuList } from "@/components/settings/model-menu";
 import { MenuShell } from "@/components/menu-shell";
 import { notifySettingsSaved, useSettingsSaved } from "@/components/settings-signal";
-import { useModelCatalog } from "@/components/model-catalog";
+import { MODEL_CATALOG_LOAD_ERROR, useModelCatalog } from "@/components/model-catalog";
 import { savedSlotsConfigured } from "@/components/setup-cta";
 import { Hint } from "@/components/ui/hint";
 import { useT } from "@/components/i18n";
@@ -317,6 +317,9 @@ function OpenSetupDialog({ onClose, onDone, standardMode = STANDARD_USER_SETTING
 	const t = useT();
 	const controller = useInteractionLayers();
 	const { catalog, failed, refresh } = useModelCatalog();
+	const catalogFailure = failed
+		? MODEL_CATALOG_LOAD_ERROR
+		: catalog?.providers.find((provider) => provider.catalogError)?.catalogError;
 	const providerStageSeen = useRef(false);
 	const connectionCloseRequested = useRef(false);
 	const [picked, setPicked] = useState(() => prefillFromSlots(catalog?.models ?? [], catalog?.slots));
@@ -538,9 +541,9 @@ function OpenSetupDialog({ onClose, onDone, standardMode = STANDARD_USER_SETTING
 </Hint>
 				</header>
 
-				{failed && (
+				{catalogFailure && (
 					<p role="alert" data-testid="setup-catalog-error" className="px-6 py-3 text-sm text-foreground">
-						{t("settings.agent.catalogFailed")} <button type="button" data-testid="setup-retry" className="underline" onClick={refresh}>{t("settings.agent.retry")}</button>
+						{catalogFailure} <button type="button" data-testid="setup-retry" className="underline" onClick={refresh}>{t("settings.agent.retry")}</button>
 					</p>
 				)}
 				{stage === "loading" ? (

@@ -254,3 +254,34 @@ Commit style: small feature commits; message trailer
 Release checklist reminder (human-only steps in `AGENTS.md`): bump version →
 `release: prepare <version>` commit → push tag `v<version>` → CI builds the
 draft release → human reviews/publishes and test-installs.
+
+## After the upstream merge (2026-12-07): new English-only surfaces
+
+The merge of upstream `main` (65 commits, up to `e672f28e`) brought UI that
+never existed when the i18n wave ran. Conflicts were resolved by taking
+upstream's behavior and keeping our copy wherever a key already existed, so
+these surfaces are **English only** now and need keys in `en.ts` + `it.ts`:
+
+- `components/settings/plugins-section.tsx` — the whole community catalog
+  section: restricted mode, catalog browser, listing/operation status, the
+  per-plugin enable controls and the trust warning (`PLUGIN_TRUST_WARNING`
+  changed wording too).
+- `components/settings/keys-section.tsx` — the new dictation engine chooser
+  rows, custom-endpoint dictation settings, Parakeet/Groq settings and the
+  "Audio is sent to …" line. (Group titles and the Deepgram hint are already
+  keyed.)
+- `components/settings/agent-section.tsx` — upstream's advanced-settings
+  toggle markup inside the Models group was not adopted; ours stays keyed.
+  `components/setup-dialog.tsx` still surfaces the server's catalog failure
+  text verbatim (that is the server's string, not ours to translate).
+- `components/settings/dictation-settings.tsx` (new file) — engine labels,
+  model rows and the local-model status copy.
+- `components/chat.tsx` — the plan chip's "Close the plan" state has no key
+  yet; its open state uses `chat.openFullPlan`.
+- `components/dictation-language.tsx` — batch mode reuses
+  `dictLang.triggerHint`, so its tooltip reads "Dictation language:" where
+  upstream says "Dictation language hint:". Needs a second key and the
+  owner's Italian wording.
+
+Rule of thumb for this wave: add keys to BOTH dictionaries, same order, and
+use `useT()`; never translate the server's own error strings.

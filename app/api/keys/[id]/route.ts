@@ -14,11 +14,16 @@
  * (absent key = success). Writable ids are the CURATED CATALOG ∪ THE
  * MODEL-PROVIDER env vars (provider-keys interlude); anything else is 404
  * — unknown file vars are preserved, not editable.
+ *
+ * An unreadable or corrupt auth.json fails both methods with a 500 and
+ * leaves the file untouched (issue #523): no write starts from {}.
  */
 import { IGNORO_PROVIDER, STANDARD_USER_SETTINGS } from "@/src/core";
-import { deleteKey, ensureStandardIgnoroModels, isWritableAuthKey, saveKey } from "@/src/server";
+import { AuthStorageError, deleteKey, ensureStandardIgnoroModels, isWritableAuthKey, saveKey } from "@/src/server";
 
 export const dynamic = "force-dynamic";
+
+const STORAGE_ERROR = "Authorization storage is unavailable. No changes were saved.";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -36,12 +41,18 @@ export async function PUT(req: Request, { params }: Params) {
 	if (!body || typeof body !== "object" || Array.isArray(body) || typeof (body as { value?: unknown }).value !== "string") {
 		return Response.json({ error: "body must be {value: string}" }, { status: 400 });
 	}
-	const result = saveKey(id, (body as { value: string }).value);
-	if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
-	if (id === IGNORO_PROVIDER.envVar && STANDARD_USER_SETTINGS) {
-		ensureStandardIgnoroModels();
+	try {
+		const result = saveKey(id, (body as { value: string }).value);
+		if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
+		// The proxy provider's curated model list follows a saved token.
+		if (id === IGNORO_PROVIDER.envVar && STANDARD_USER_SETTINGS) {
+			ensureStandardIgnoroModels();
+		}
+		return Response.json({ status: result.status });
+	} catch (error) {
+		if (!(error instanceof AuthStorageError)) throw error;
+		return Response.json({ error: STORAGE_ERROR }, { status: 500 });
 	}
-	return Response.json({ status: result.status });
 }
 
 export async function DELETE(_req: Request, { params }: Params) {
@@ -49,5 +60,10 @@ export async function DELETE(_req: Request, { params }: Params) {
 	if (!isWritableAuthKey(id)) {
 		return Response.json({ error: `unknown key "${id}"` }, { status: 404 });
 	}
-	return Response.json({ status: deleteKey(id) });
+	try {
+		return Response.json({ status: deleteKey(id) });
+	} catch (error) {
+		if (!(error instanceof AuthStorageError)) throw error;
+		return Response.json({ error: STORAGE_ERROR }, { status: 500 });
+	}
 }

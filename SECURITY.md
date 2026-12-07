@@ -8,6 +8,8 @@ Ignoro stores API keys, sign-in tokens, chats, and learning records locally on y
 
 Report security issues privately via GitHub's private vulnerability reporting on `https://github.com/FreshMedlar/Ignoro/security/advisories/new` (or contact the repository maintainer directly).
 
+Use the same private route for suspected malicious community plugins or security problems in the community catalog or installer. Include the plugin ID, author repository, and version if known. For ordinary plugin bugs, contact the author; for ordinary listing problems, use the catalog’s listing report link.
+
 Please include:
 
 - the Ignoro version and your OS;
@@ -24,10 +26,11 @@ Only the latest release receives security fixes.
 In scope:
 
 - the desktop app (Electron shell, window, and IPC);
-- the local Next.js API server;
-- the agent and its tools (prompt injection leading to unauthorized reads/writes/requests);
-- rendered demos, figures, and markdown;
-- the release/update configuration.
+- the local API server, whether started by the desktop app or run from source;
+- the agent and its tools, including prompt injection from web pages, PDFs, or other content that leads to reading, changing, or sending your data;
+- rendered content such as demos, figures, and markdown;
+- the update and release pipeline;
+- the community catalog and installer, including suspicious or malicious catalog entries.
 
 Out of scope:
 

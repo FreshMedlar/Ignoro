@@ -140,7 +140,7 @@ const controller = useOptionalInteractionLayers();
 									>
 										<span className="flex items-center gap-2">
 											<kbd className="rounded-sm border border-border bg-muted px-1.5 py-0.5 font-ui text-xs">
-												{rebinding === def.id ? t("settings.keyboard.pressKeys") : formatBinding(effective)}
+												{rebinding === def.id ? t("settings.keyboard.pressKeys") : effective ? formatBinding(effective) : t("settings.keyboard.unbound")}
 											</kbd>
 											{def.displayOnly ? null : rebinding === def.id ? (
 												<button

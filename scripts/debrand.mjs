@@ -31,8 +31,10 @@ const TEXT_EXTENSIONS = new Set([
 const SKIP = [
 	/(^|\/)LICENSE$/,
 	/(^|\/)THIRD-PARTY\.md$/,
-	// This file explains the relationship, so it must be able to name upstream.
+	// These two explain the relationship and hold the rules themselves, so
+	// they must be able to name upstream and spell out the identifier map.
 	/^AGENTS\.md$/,
+	/^scripts\/debrand\.mjs$/,
 	/^docs\/archive\//,
 	/^\.next\//,
 	/^node_modules\//,
