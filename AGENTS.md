@@ -8,6 +8,38 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
+# What this app is
+
+Ignoro is a clone of LearnHarness with the owner's own modifications. It must
+not send anything back to LearnHarness in any way — no telemetry, no reporting,
+no requests to upstream services, repositories or docs — while respecting the
+licence (AGPL-3.0: original notices and attribution stay). The app is called
+Ignoro everywhere: product name, `appId`, window title, data directories, docs
+and shipped UI. The LearnHarness name survives only in licence attribution, in
+the fork's history, and in the original LearnHarness installation described
+below. Do not add or leave any link, endpoint or default that points a user at
+LearnHarness; say so instead of working around it.
+
+## The original LearnHarness on this machine — not this project
+
+A separate, genuine LearnHarness installation exists on the owner's machine. It
+is the upstream app, not a build of this fork, and it is **irrelevant to any task
+in this repo**:
+
+- app: `~/Applications/LearnHarness-0.8.0-x86_64.AppImage` (its own embedded
+  desktop entry says `Name=LearnHarness`, icon `learnharness`)
+- menu entry: `~/.local/share/applications/learnharness.desktop`, which launches
+  that AppImage
+- its state: `~/.config/LearnHarness` (`auth.json`, `data/`, Chromium profile)
+
+Never modify, migrate, repair, rename or delete anything it owns — not its data
+directory, not its `.desktop` entry. Do not launch it to test Ignoro, do not
+treat it as a source of Ignoro records, settings or behavior, and do not repoint
+its menu entry at an Ignoro build unless the human explicitly asks for that.
+Reading its data is out of scope for work here; if a diagnosis ever requires it,
+ask first. Its existence tells you nothing about what Ignoro does or where
+Ignoro stores data — that is documented under *Data locations* below.
+
 # No guessing
 
 All design authority belongs to the human. **Never guess a design or implementation decision.** If anything is ambiguous — naming, behavior, data shapes, UX, defaults, scope boundaries, prompt wording — STOP and ask with the ask-user-question tool before proceeding. If you are "a little unsure," you are unsure: ask. A wrong guess is far more expensive than a question. Ask early, ask specific, one question per call.
@@ -28,7 +60,7 @@ The app ("Ignoro") is a Next.js web app packaged as an Electron desktop app (ele
 | Command | What it does |
 |---|---|
 | `npm run dev` | Web dev server at `http://localhost:3000`; data lives in the repo-root `data/` dir |
-| `npm run desktop:dev` | Electron dev shell around the dev URL (`LH_DEV_URL`); data is isolated in `~/.config/Ignoro-dev` |
+| `npm run desktop:dev` | Electron dev shell around the dev URL (`LH_DEV_URL`); its Chromium profile is isolated in `~/.config/Ignoro-dev` |
 | `npm test` | Full test suite (tsx --test over `tests/`) |
 | `npm run typecheck` / `npm run lint` | tsc --noEmit / eslint |
 | `npm run build` | Next.js production build |
@@ -36,10 +68,15 @@ The app ("Ignoro") is a Next.js web app packaged as an Electron desktop app (ele
 
 ## Data locations (Linux)
 
-- Packaged app: `~/.config/Ignoro` (from `PRODUCT_NAME` in `electron/main.cjs` via `app.setName`)
-- Dev shell: `~/.config/Ignoro-dev`
+- Packaged app: `~/.config/Ignoro/data` (+ `auth.json`, `logs/`), from
+  `PRODUCT_NAME` in `electron/main.cjs` via `app.setName` and the `LH_DATA_DIR`
+  seam in `config.ts`
+- Dev shell: Chromium profile in `~/.config/Ignoro-dev`; **app data still lands
+  in the repo-root `data/`**, because `npm run dev` starts the server without
+  `LH_DATA_DIR`
 - Web dev mode: repo-root `data/`
-- `~/.config/LearnHarness` is a separate legacy app — **never touch it**
+- `~/.config/LearnHarness` belongs to the original LearnHarness installation —
+  **never touch it**, see *The original LearnHarness on this machine* above
 
 ## Optional env (`.env.local`, never committed)
 

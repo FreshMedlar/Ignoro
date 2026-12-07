@@ -1,7 +1,7 @@
-# Build a LearnHarness plugin
+# Build a Ignoro plugin
 
 Plugins are **trusted local code**, not sandboxed extensions. Backend modules run in
-LearnHarness's Node server with filesystem/network access; frontends run in the app
+Ignoro's Node server with filesystem/network access; frontends run in the app
 page. Install only code you trust. The API does not expose provider credentials or
 relax Electron renderer isolation.
 
@@ -34,14 +34,14 @@ explain the exact shapes. Neither requires importing private app runtime modules
 ## Quick start
 
 The primary source-development workflow is to **clone into the app's plugins directory
-and build there**. No LearnHarness repository clone is required.
+and build there**. No Ignoro repository clone is required.
 
 1. Open **Settings → Community plugins** and copy the plugins directory path.
 2. Clone the plugin's repository into `<plugins-directory>/<plugin-id>`. The folder
    name must match `id` in its manifest, which may differ from the repository name.
 3. Follow the project's dependency setup, then run `npm run build` in that folder.
    The build writes directly to its `dist/`; no additional installation step is needed.
-4. Refresh the list and enable the plugin. Restart LearnHarness after changing
+4. Refresh the list and enable the plugin. Restart Ignoro after changing
    already-loaded code; Refresh discovers packages, not hot-reloaded JavaScript.
 
 For a project that provides a lockfile and build script:
@@ -54,11 +54,11 @@ npm run build
 ```
 
 Only build code you trust: dependency installation and build scripts execute local code.
-LearnHarness itself runs no npm commands. Builds must preserve sibling `data/`.
+Ignoro itself runs no npm commands. Builds must preserve sibling `data/`.
 
 For a new plugin, download and extract **Download authoring skill**, then give the whole
 `learnharness-plugins/` folder to your coding agent and ask it to read `SKILL.md`. Its README
-explains agent setup. The included SDK works without a LearnHarness checkout; plugin
+explains agent setup. The included SDK works without a Ignoro checkout; plugin
 build tools/dependencies are installed separately.
 
 Start with **Hello** for the smallest plugin. Then use [the example reading routes](plugin-examples.md)
@@ -171,7 +171,7 @@ whole folder, refresh the list and enable it. No Node/npm setup is required for 
 examples. Do not add an extra nested `dist/<plugin-id>/` layer.
 
 When updating an existing plugin, replace only its `dist/` and preserve sibling `data/`.
-Restart LearnHarness to load updates to already-loaded code.
+Restart Ignoro to load updates to already-loaded code.
 
 ### Develop outside the plugins directory
 
@@ -179,7 +179,7 @@ Keep the same project layout and build locally. Either copy the completed `dist/
 `<plugins-directory>/<plugin-id>/dist/`, or use the portable local installer.
 
 1. Copy `tools/install-plugin-local.mjs` from the extracted authoring skill into your
-   project's `scripts/install-plugin-local.mjs`. In a LearnHarness checkout the same
+   project's `scripts/install-plugin-local.mjs`. In a Ignoro checkout the same
    helper lives at `scripts/install-plugin-local.mjs`.
 2. Add this script to the plugin's `package.json`, alongside its existing `build` script:
 
@@ -212,7 +212,7 @@ package entries or target paths and misplaced `dist/data/` are refused. Non-dist
 
 If source and installed `dist/` are already the same directory, the helper reports an
 in-place build without copying. For that workflow, prefer plain `npm run build`.
-Refresh/enable a new plugin afterwards; restart LearnHarness for already-loaded code.
+Refresh/enable a new plugin afterwards; restart Ignoro for already-loaded code.
 The command does not automatically enable plugins or restart the app.
 
 ## Frontend lifecycle and navigation
