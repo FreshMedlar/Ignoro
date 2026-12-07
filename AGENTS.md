@@ -104,6 +104,9 @@ Concretely: first investigate and plan rigorously (asking the user design questi
 
 The app ("Ignoro") is a Next.js web app packaged as an Electron desktop app (electron-builder), with a standalone server bundle shipped as extraResources.
 
+What is left to do lives in `docs/todo.md` — read it first, and keep it current
+when work lands or a new blocker appears.
+
 ## Requirements
 
 - Node 26 and npm (CI uses `node-version: "26"`)
