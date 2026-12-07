@@ -90,7 +90,9 @@ Procedure for pulling upstream in:
 6. Localize the new upstream surfaces. They arrive English-only: every new
    string needs keys in `src/core/i18n/en.ts` **and** `it.ts`, wired with `useT()`.
    The typecheck catches structural mistakes, not unkeyed copy — sweep the merged
-   UI for it explicitly.
+   UI for it explicitly. Sweep what is REACHABLE first: standard mode hides the
+   Providers and Community-plugins sections, so their copy can wait (see
+   *Localization* below).
 7. Verify: `npm run typecheck`, `npm test`, and the Python skill tests
    (`cd tests/skills && python3 -m unittest discover -s . -p 'test_*.py'`).
 
@@ -167,6 +169,15 @@ records the loopback port, the window and the updater's result.
 - Scope is app UI text only. Not localized (owner decision): plugin content
   and menus, Electron menus, server error text, agent prompts, model/provider/
   theme names, and number/unit formatters (`k`/`M`, `off`, `in`/`out`).
+- Placeholders (`{n}`, `{provider}`, `{message}`) are part of the value. A
+  locale may drop one but must never name a slot English never fills, or the
+  raw braces render; `tests/i18n.test.ts` enforces that direction.
+- The community-plugin surface is English on purpose: standard mode
+  (`STANDARD_USER_SETTINGS = true`) drops its Settings nav entry, so the
+  catalog browser and the community half of `plugins-section.tsx` are
+  unreachable. Translate them before unhiding them, never after. The dictation
+  block sits behind the hidden Providers section for the same reason — it IS
+  translated, but expect it to be invisible until that section returns.
 - `docs/i18n-todo.md` carries the conventions, the owner rulings and the one
   remaining task (the owner's own Italian click-through).
 
