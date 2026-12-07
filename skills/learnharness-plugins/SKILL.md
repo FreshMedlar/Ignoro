@@ -1,9 +1,9 @@
 ---
 name: learnharness-plugins
-description: Build, inspect, or debug trusted-local LearnHarness plugins using the public API. Covers views/actions/settings, host UI, teaching questions, practice problems, whole-session context, submission interception/images, page-body surfaces, renderers, document conversion, learning-data readers, model calls, managed agents, workers and plugin lifecycle.
+description: Build, inspect, or debug trusted-local Ignoro plugins using the public API. Covers views/actions/settings, host UI, teaching questions, practice problems, whole-session context, submission interception/images, page-body surfaces, renderers, document conversion, learning-data readers, model calls, managed agents, workers and plugin lifecycle.
 ---
 
-# LearnHarness plugin authoring
+# Ignoro plugin authoring
 
 ## Read the matching contract
 

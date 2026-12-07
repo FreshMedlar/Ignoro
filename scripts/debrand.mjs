@@ -1,0 +1,94 @@
+/** Re-apply the Ignoro naming after merging upstream commits.
+ *
+ * This fork is an independent, renamed clone: upstream text that arrives
+ * through a merge says "LearnHarness" and must say "Ignoro" again. Run this
+ * after every upstream merge (see AGENTS.md, "Upstream merges").
+ *
+ * Deliberate limits — these are identifiers, not copy, and the fork keeps them:
+ *   - skills/learnharness-plugins/ and the shipped learnharness-plugins.zip
+ *   - the portable SDK package name learnharness-plugin-api
+ *   - internal headers x-learnharness-{desktop,subscriptions,claude-code}
+ *   - the ChatGPT tool namespace "learnharness"
+ * Licence attribution is never touched: LICENSE files, THIRD-PARTY.md and the
+ * README's "Based on learnharness by amosblomqvist" line stand as written.
+ *
+ * Idempotent: a second run reports no changes.
+ */
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+
+/** Text files we rewrite. Anything else is binary payload and is skipped. */
+const TEXT_EXTENSIONS = new Set([
+	".md", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".json", ".yml", ".yaml",
+	".css", ".html", ".txt", ".py", ".sh", ".toml", ".svg", ".example", ".gitignore",
+]);
+
+/** Never rewritten: attribution, generated trees, and historical records. */
+const SKIP = [
+	/(^|\/)LICENSE$/,
+	/(^|\/)THIRD-PARTY\.md$/,
+	// This file explains the relationship, so it must be able to name upstream.
+	/^AGENTS\.md$/,
+	/^docs\/archive\//,
+	/^\.next\//,
+	/^node_modules\//,
+	/^dist\//,
+	/^core-plugins\//,
+	/^public\/plugin-authoring\//,
+	/^plugins\/[^/]+\/(dist|\.sdk)\//,
+	/(^|\/)package-lock\.json$/,
+];
+
+/** Order matters: the path form first, so the capital rule cannot eat it. */
+const REPLACEMENTS = [
+	// The learning-data skill folder and its frontmatter name.
+	[/skills\/learnharness(?![\w-])/g, "skills/ignoro"],
+	[/^name: learnharness$/gm, "name: ignoro"],
+	// Everything else that names the product in prose, copy, paths and URLs.
+	// "X-LearnHarness-Desktop" is the title-cased form of the internal
+	// x-learnharness-* header family, an identifier the fork keeps.
+	[/(?<!X-)LearnHarness/g, "Ignoro"],
+];
+
+function trackedFiles() {
+	const out = execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf8" });
+	return out.split("\0").filter(Boolean);
+}
+
+function rewrite(file) {
+	const absolute = path.join(ROOT, file);
+	const before = fs.readFileSync(absolute, "utf8");
+	let after = before;
+	for (const [pattern, replacement] of REPLACEMENTS) after = after.replace(pattern, replacement);
+	if (after === before) return false;
+	fs.writeFileSync(absolute, after);
+	return true;
+}
+
+/** Upstream keeps its skill at skills/learnharness; the fork renames the folder. */
+function renameSkillDirectory() {
+	const from = path.join(ROOT, "skills", "learnharness");
+	const to = path.join(ROOT, "skills", "ignoro");
+	if (!fs.existsSync(from) || fs.existsSync(to)) return false;
+	fs.renameSync(from, to);
+	return true;
+}
+
+const renamedSkill = renameSkillDirectory();
+const changed = [];
+for (const file of trackedFiles()) {
+	if (SKIP.some(pattern => pattern.test(file))) continue;
+	if (!TEXT_EXTENSIONS.has(path.extname(file)) && !file.endsWith(".gitignore")) continue;
+	const absolute = path.join(ROOT, file);
+	if (!fs.existsSync(absolute)) continue;
+	if (rewrite(file)) changed.push(file);
+}
+
+if (renamedSkill) console.log("[debrand] renamed skills/learnharness → skills/ignoro");
+console.log(changed.length
+	? `[debrand] rewrote ${changed.length} files:\n  ${changed.join("\n  ")}`
+	: "[debrand] nothing to rewrite — already de-branded");

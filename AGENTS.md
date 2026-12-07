@@ -40,6 +40,40 @@ Reading its data is out of scope for work here; if a diagnosis ever requires it,
 ask first. Its existence tells you nothing about what Ignoro does or where
 Ignoro stores data — that is documented under *Data locations* below.
 
+# Upstream merges and the de-brand pass
+
+This fork descends from LearnHarness and takes upstream commits by merge, never
+by rewriting our history. `upstream` is the `amosblomqvist/learnharness` remote —
+**fetch only, never push**. `~/Projects/learnharness` is a plain clone of upstream
+for reading its commits; it is not this project and has no role in building Ignoro.
+
+Procedure for pulling upstream in:
+
+1. Commit or stash everything — the merge needs a clean tree.
+2. `git fetch upstream && git merge upstream/main`.
+3. Resolve conflicts for **meaning**, then restore our naming: take upstream's
+   behavior for genuinely new code, keep our copy, our i18n and our defaults
+   (`demo` off, proxy provider, release workflow). Never accept upstream's
+   "LearnHarness" spelling in place of ours.
+4. `npm run debrand` — re-applies the Ignoro naming (`scripts/debrand.mjs`) over
+   the tracked tree and renames `skills/learnharness` back to `skills/ignoro`.
+   It is idempotent, and it deliberately leaves identifiers alone:
+   `skills/learnharness-plugins/` and its zip, the `learnharness-plugin-api`
+   package name, the `x-learnharness-*` headers (including the `X-LearnHarness-*`
+   test spelling), the ChatGPT tool namespace, licence attribution and
+   `docs/archive/`.
+5. Regenerate what merges cannot: `docs/plugin-api/` (via
+   `scripts/build-plugin-types.mjs` into a temp dir, then
+   `scripts/build-plugin-api-reference.mjs` into `docs/plugin-api`), and after a
+   `package.json` change take upstream's `package-lock.json` and run
+   `npm install` rather than hand-merging the lockfile.
+6. Localize the new upstream surfaces. They arrive English-only: every new
+   string needs keys in `src/core/i18n/en.ts` **and** `it.ts`, wired with `useT()`.
+   The typecheck catches structural mistakes, not unkeyed copy — sweep the merged
+   UI for it explicitly.
+7. Verify: `npm run typecheck`, `npm test`, and the Python skill tests
+   (`cd tests/skills && python3 -m unittest discover -s . -p 'test_*.py'`).
+
 # No guessing
 
 All design authority belongs to the human. **Never guess a design or implementation decision.** If anything is ambiguous — naming, behavior, data shapes, UX, defaults, scope boundaries, prompt wording — STOP and ask with the ask-user-question tool before proceeding. If you are "a little unsure," you are unsure: ask. A wrong guess is far more expensive than a question. Ask early, ask specific, one question per call.
