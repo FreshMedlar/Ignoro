@@ -4,46 +4,44 @@ Everything needed to ship desktop releases from this fork, in order.
 (The permanent release process lives in `AGENTS.md` and
 `docs/desktop-release.md`; this file is the one-time fork-setup backlog.)
 
-## 1. Actions allowlist policy — RESOLVED (owner, 2026-12-07)
+## 1. Actions allowlist policy — RESOLVED and verified (2026-12-07)
 
-The fork now allows all actions and reusable workflows, so runs no longer die
-as `startup_failure` with zero jobs. Confirmed by the runs of 2026-12-04 after
-the change: `Release gates`, `Prepare one draft`, `Package (windows-x64)` and
-`Package (linux-x64)` all succeed. Nothing below needs re-verifying for that
-reason; re-trigger a run by pushing `main` or re-pushing a tag.
+`GET /repos/FreshMedlar/Ignoro/actions/permissions` now returns
+`{"enabled":true,"allowed_actions":"all"}` (the `selected-actions` endpoint
+answers 409 "All actions and workflows are allowed"). `startup_failure` runs are
+gone: the 2026-12-04 runs execute real jobs.
 
-## 2. Watch the run go green
+## 2. The macOS job never gets a runner — open
 
-Status 2026-12-07: **no releases exist yet** — drafts included — so there is
-nothing to review or publish. Windows and Linux build; the macOS job is the
-open problem and is why no Ignoro build is installed on the owner's machine:
+Windows and Linux build. `Package (mac-arm64)` is the blocker, and it is **not
+a build failure**: the job is cancelled with `runner_name: ""` and an empty
+`steps` array, i.e. GitHub never assigned a runner, so there is no log to read.
 
-- `Package (mac-arm64)` on `macos-26` was **cancelled** (queued, then dropped)
-  rather than failing a step. The public API shows the job starting at
-  18:16:19Z and ending cancelled at 18:31:21Z with no step ever reported,
-  which points at the runner/Xcode provisioning path (`macos-26` label,
-  `maxim-lobanov/setup-xcode@v1` with `xcode-version: latest-stable`), not at
-  the build itself. Diagnosing further needs the job log, which requires an
-  authenticated `gh` (not installed here) or the Actions UI.
-- The mac job publishes **unsigned** when the five Apple secrets are absent —
-  that fallback is deliberate (`release.yml`), so a missing certificate is not
-  the cause of the cancellation.
-- Windows/Linux assets are produced but the workflow run as a whole fails
-  while the mac job is unresolved, and the draft is only verified once all 11
-  assets exist.
+Evidence (fetched with `gh`, 2026-12-07 — pass `-R FreshMedlar/Ignoro`:
+a bare `gh run list` in this clone resolves to *upstream's* repo, so its runs
+are not evidence about the fork):
 
-## 2. Watch the run go green
+| | fork (`FreshMedlar/Ignoro`) | upstream (`amosblomqvist/learnharness`) |
+|---|---|---|
+| label | `macos-26` | `macos-26` |
+| runner | *(none assigned)* | `GitHub Actions 1000001489` |
+| steps | 0 | 22 |
+| conclusion | cancelled after ~15 min | success (`v0.8.0`, twice) |
+| repo visibility | public | public |
 
-Status 2026-12-04: **no releases exist yet** — drafts included (checked via
-the GitHub API), so there is nothing to review or publish. The tag exists,
-the workflow has never produced assets.
+Same workflow file, same label, same Xcode step (`maxim-lobanov/setup-xcode@v1`,
+`xcode-version: latest-stable`), so the configuration is not the fault — the
+fork simply got no macOS capacity on 2026-12-04. Both attempts that evening
+queued and were dropped identically.
 
-- CI run for `main` (typecheck + tests + lint) and the "Desktop release" run
-  for the tag should both start now.
-- Expect the release to produce a **draft** GitHub release with 11 assets
-  (mac dmg + zip + blockmaps + `latest-mac.yml`, win exe + blockmap +
-  `latest.yml`, linux AppImage + deb + `latest-linux.yml`).
-- macOS will build **unsigned** (warning in the log) until step 3 is done.
+Next step: re-run the macOS job (Re-run failed jobs on the `v0.7.1` "Desktop
+release" run) and watch whether a runner is assigned before it is cancelled. If
+it queues again, check `githubstatus.com` history and GitHub support; the
+build itself is untested and unproven either way.
+
+While the mac job is unresolved the workflow fails and `Verify draft release`
+never runs, so no release can be published — this is also why no Ignoro build
+is installed on the owner's machine.
 
 ## 3. Official macOS releases (signing + notarization)
 
