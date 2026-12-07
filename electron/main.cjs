@@ -556,6 +556,16 @@ function setupAutoUpdater() {
 	}
 	autoUpdater.autoDownload = true;
 	autoUpdater.autoInstallOnAppQuit = true;
+	// Fork releases are semver PRERELEASES by design (0.8.0-ignoro.1 names the
+	// upstream release they carry). electron-updater only flips this flag by
+	// itself when the INSTALLED version already has a prerelease component
+	// (AppUpdater.js: `hasPrereleaseComponents(currentVersion)`), so a client on
+	// a plain version would never be offered the first -ignoro release. Set it
+	// explicitly. Side effect, expected: the GitHub provider first requests the
+	// custom channel file named after the tag's prerelease ("ignoro.yml") and
+	// falls back to latest.yml when that 404s — one wasted request per check, not
+	// a bug to "fix" by renaming the channel.
+	autoUpdater.allowPrerelease = true;
 	// Route every updater log line through the shell's own log (userData/
 	// logs/main.log) — feed failures must be diagnosable after the fact.
 	autoUpdater.logger = {

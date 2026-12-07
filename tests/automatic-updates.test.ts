@@ -29,6 +29,7 @@ function fixture({ packaged = true, updaterMissing = false, platform = "darwin",
 		checks = 0;
 		autoDownload = false;
 		autoInstallOnAppQuit = false;
+		allowPrerelease = false;
 		result: object | null = { updateInfo: { version: "0.3.7" } };
 		failure: Error | null = null;
 		checkForUpdates() {
@@ -139,6 +140,9 @@ describe("automatic-update preference gate", () => {
 		assert.equal(f.settingsReads.length, 1);
 		assert.equal(f.updater.autoDownload, true);
 		assert.equal(f.updater.autoInstallOnAppQuit, true);
+		// Fork versions carry an -ignoro.N prerelease tag; the updater must be
+		// allowed to offer them, or no client ever receives a release.
+		assert.equal(f.updater.allowPrerelease, true);
 	});
 
 	for (const [label, setting] of [

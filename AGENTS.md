@@ -172,9 +172,10 @@ When making a desktop release, the human must personally do these steps; the age
    `release: prepare <version>`, push `main`.
 2. Push an annotated tag `v<version>` (so `v0.8.0-ignoro.1`) — CI hard-fails if
    the tag ≠ `v` + package.json version. The tag triggers the "Desktop release"
-   workflow. An `-ignoro.n` version is a semver prerelease, so confirm the
-   auto-updater actually offers it to installed clients before the first such
-   release; nothing in `electron/main.cjs` sets `allowPrerelease` today.
+   workflow. An `-ignoro.n` version is a semver prerelease, which is why
+   `electron/main.cjs` sets `allowPrerelease = true` (electron-updater would
+   otherwise only enable it for clients already on a prerelease). Keep that
+   line; the updater test pins it.
 3. CI runs quality gates, builds mac/win/linux, uploads into **one draft release** (verify job checks the 11 assets). The macOS notarization queue can take ~2 hours — a long-running mac job is normal.
 4. **Human-only, after the run is green:** review the draft, write release notes, and click **Publish** (drafts are invisible to users and to the auto-updater).
 5. **Human-only:** test-install the artifacts (e.g. the Linux AppImage) before calling it done.
