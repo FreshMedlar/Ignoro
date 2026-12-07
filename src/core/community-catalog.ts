@@ -104,7 +104,14 @@ export function communityReadmeAsset(id: string, sha256: string) {
 	return new URL(`community-plugins/${id}/${sha256}.json`, COMMUNITY_FEED_URL).href;
 }
 export function compareCommunityVersions(a: string, b: string): number {
-	const left = a.split(".").map(Number), right = b.split(".").map(Number);
+	// Catalogue metadata is validated as x.y.z, but the APP version carries this
+	// fork's release suffix ("0.8.0-ignoro.1"). Compare the numeric triple there
+	// so a suffixed build keeps matching releases built for the version it is.
+	const triple = (version: string) => {
+		const match = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)/.exec(version);
+		return match ? match.slice(1, 4).map(Number) : [Number.NaN, Number.NaN, Number.NaN];
+	};
+	const left = triple(a), right = triple(b);
 	return (left[0]! - right[0]!) || (left[1]! - right[1]!) || (left[2]! - right[2]!);
 }
 export function compatibleCommunityRelease(listing: CommunityListing, appVersion: string, apiVersion: number): CommunityRelease | null {

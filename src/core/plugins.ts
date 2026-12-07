@@ -390,8 +390,19 @@ export function parsePluginManifest(value: unknown, folder: string, appVersion: 
 		if (typeof s !== "string" || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(s)) throw new Error("Versions must have three numeric components (x.y.z)");
 		return s.split(".").map(Number);
 	};
+	/** Manifest versions stay strictly x.y.z — authors write those. The APP
+	 *  version may carry this fork's release suffix ("0.8.0-ignoro.1"), and its
+	 *  compatibility meaning is the numeric triple: the suffix names the upstream
+	 *  release the build carries, it does not subtract capability. Semver would
+	 *  rank a prerelease below its release, which would refuse every plugin that
+	 *  asks for the version we are built from. */
+	const appVersionTriple = (s: unknown): number[] => {
+		const match = typeof s === "string" ? /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.exec(s) : null;
+		if (!match) throw new Error("App version must be x.y.z with an optional suffix (x.y.z-suffix)");
+		return match.slice(1, 4).map(Number);
+	};
 	version(m.version);
-	const required = version(m.minAppVersion), actual = version(appVersion);
+	const required = version(m.minAppVersion), actual = appVersionTriple(appVersion);
 	for (let i = 0; i < 3; i++) {
 		if (actual[i]! > required[i]!) break;
 		if (actual[i]! < required[i]!) throw new Error(`Requires Ignoro ${m.minAppVersion} or newer`);
