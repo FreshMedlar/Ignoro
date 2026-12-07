@@ -47,10 +47,30 @@ by rewriting our history. `upstream` is the `amosblomqvist/learnharness` remote 
 **fetch only, never push**. `~/Projects/learnharness` is a plain clone of upstream
 for reading its commits; it is not this project and has no role in building Ignoro.
 
+## Cadence (owner decision, 2026-12-07)
+
+Sync **per upstream release tag, one week after it**: upstream tags a release,
+we wait seven days so upstream can shake out the immediate regressions, then
+merge that tag. Never merge per commit — the cost of a sync is the conflict
+set, the de-brand pass and one verification run, not the commit count, so 65
+commits cost one pass while 65 separate merges would repeat the same file
+conflicts 65 times.
+
+- A single urgent upstream fix is the only exception: `git cherry-pick -x` that
+  one commit, then `npm run debrand` and the checks. The next bulk merge
+  recognises it as already applied.
+- Merge `upstream/main` at a tag. Never merge upstream's `feature/*` or
+  `diagnostic*` branches.
+- Our release tags say which upstream release they contain:
+  `v<upstream version>-ignoro.<n>` — e.g. `v0.8.0-ignoro.1`. The patch counter
+  is ours; never reuse a number, and never tag a bare upstream version.
+
 Procedure for pulling upstream in:
 
 1. Commit or stash everything — the merge needs a clean tree.
-2. `git fetch upstream && git merge upstream/main`.
+2. `git fetch upstream --tags`, then merge the tag you are taking
+   (`git merge v0.8.0`, which is what upstream tagged; `upstream/main` is
+   acceptable only when you are deliberately ahead of the tag).
 3. Resolve conflicts for **meaning**, then restore our naming: take upstream's
    behavior for genuinely new code, keep our copy, our i18n and our defaults
    (`demo` off, proxy provider, release workflow). Never accept upstream's
@@ -147,8 +167,14 @@ without it.
 
 When making a desktop release, the human must personally do these steps; the agent should remind them:
 
-1. Bump `version` in `package.json`, commit as `release: prepare <version>`, push `main`.
-2. Push an annotated tag `v<version>` — CI hard-fails if the tag ≠ `v` + package.json version. The tag triggers the "Desktop release" workflow.
+1. Set `version` in `package.json` to the release name itself —
+   `<upstream version>-ignoro.<n>`, e.g. `0.8.0-ignoro.1` — commit as
+   `release: prepare <version>`, push `main`.
+2. Push an annotated tag `v<version>` (so `v0.8.0-ignoro.1`) — CI hard-fails if
+   the tag ≠ `v` + package.json version. The tag triggers the "Desktop release"
+   workflow. An `-ignoro.n` version is a semver prerelease, so confirm the
+   auto-updater actually offers it to installed clients before the first such
+   release; nothing in `electron/main.cjs` sets `allowPrerelease` today.
 3. CI runs quality gates, builds mac/win/linux, uploads into **one draft release** (verify job checks the 11 assets). The macOS notarization queue can take ~2 hours — a long-running mac job is normal.
 4. **Human-only, after the run is green:** review the draft, write release notes, and click **Publish** (drafts are invisible to users and to the auto-updater).
 5. **Human-only:** test-install the artifacts (e.g. the Linux AppImage) before calling it done.
