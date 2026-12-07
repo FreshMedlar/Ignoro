@@ -665,7 +665,7 @@ export function KeysSection({
 					{engine === "deepgram" && <p data-testid="dictation-setup-hint" className="px-1 text-[11px] leading-relaxed text-muted-foreground/70">
 						{t("settings.keys.dictationHintBefore")} <a href="https://console.deepgram.com/" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foreground">{t("settings.keys.dictationHintLink")}</a> {t("settings.keys.dictationHintAfter")}
 					</p>}
-					{(engine === "openai" || engine === "groq") && <p className="text-[11px] text-muted-foreground/70">Audio is sent to {engine === "openai" ? "OpenAI" : "Groq"} using your API key.</p>}
+					{(engine === "openai" || engine === "groq") && <p className="text-[11px] text-muted-foreground/70">{t("settings.dictation.cloudNotice", { provider: engine === "openai" ? "OpenAI" : "Groq" })}</p>}
 				</>}
 			</SettingsGroup>
 			<SettingsGroup label={t("settings.keys.groupSearch")} testid="group-search">

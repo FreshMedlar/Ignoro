@@ -33,6 +33,21 @@ describe("dictionaries", () => {
 		}
 	});
 
+	it("no translation invents a placeholder the caller does not fill", () => {
+		// A value may carry `{slot}` names the caller fills. Types cannot see
+		// them, so a renamed slot in the Italian catalog would render the raw
+		// braces. Dropping a slot is allowed — Italian's singular session line
+		// omits the English `{n}` because the count is always one — so only the
+		// Italian-to-English direction is an error.
+		const slots = (value: string) => [...value.matchAll(/\{(\w+)\}/g)].map(match => match[1]).sort();
+		for (const key of Object.keys(en) as (keyof typeof en)[]) {
+			const english = slots(en[key]);
+			for (const slot of slots(itDictionary[key])) {
+				assert.ok(english.includes(slot), `${key} uses {${slot}}, which English never fills`);
+			}
+		}
+	});
+
 	it("the locale roster lists every locale the type allows, with endonyms", () => {
 		assert.deepEqual(LOCALES.map(({ code }) => code), ["en", "it"]);
 		assert.deepEqual(LOCALES.map(({ label }) => label), ["English", "Italiano"]);

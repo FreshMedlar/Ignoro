@@ -250,10 +250,11 @@ function SystemLine({ children, testId }: { children: React.ReactNode; testId?: 
 /** One immediate optimistic placeholder; only its wording changes during
  * host-managed submission evaluation. The spinner keeps its identity. */
 export function PendingTurnIndicator({ evaluating }: { evaluating: boolean }) {
+	const t = useT();
 	return (
 		<span className="flex items-center gap-2 font-ui text-xs font-medium uppercase tracking-wide text-muted-foreground">
-			<BrailleSpinner label={evaluating ? "Evaluating" : "Thinking"} />
-			<Shimmer duration={1}>{evaluating ? "EVALUATING…" : "THINKING…"}</Shimmer>
+			<BrailleSpinner label={evaluating ? t("chat.evaluating") : t("chat.thinking")} />
+			<Shimmer duration={1}>{evaluating ? t("chat.evaluatingBadge") : t("chat.thinkingBadge")}</Shimmer>
 		</span>
 	);
 }
@@ -1733,7 +1734,7 @@ export function Chat({
 					    structure beside the phase chip — access to the full-DAG popup
 					    at every width; the marginalia is the wide-screen glance view. */}
 					{planTree && (
-						<Hint label={planOpen ? "Close the plan" : t("chat.openFullPlan")} side="bottom">
+						<Hint label={planOpen ? t("chat.closePlan") : t("chat.openFullPlan")} side="bottom">
 							<button
 								type="button"
 								data-testid="plan-chip"
@@ -1750,7 +1751,7 @@ export function Chat({
 								)}
 							>
 								<WaypointsIcon className="size-3.5 text-primary" aria-hidden />
-								Plan
+								{t("chat.plan")}
 							</button>
 						</Hint>
 					)}
@@ -1941,7 +1942,7 @@ export function Chat({
 												) {
 													return (
 														<SystemLine key={`retry-${pi}`} testId="tool-retry">
-															Retrying…
+															{t("chat.retrying")}
 														</SystemLine>
 													);
 												}
@@ -2048,7 +2049,7 @@ export function Chat({
 							{openingError && <p role="alert" className="text-sm text-destructive">{OPENING_PROMPT_FAILURE}</p>}
 							{error && (
 								<div className="flex items-center justify-between gap-3 rounded-lg border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm">
-									<span>Something went wrong: {error.message}</span>
+									<span>{t("chat.wentWrong", { message: error.message })}</span>
 									{retryable && (
 										<Button variant="outline" size="xs" data-testid="retry-failed-turn" onClick={retryFailedTurn}>
 											Retry

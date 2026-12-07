@@ -9,17 +9,19 @@ import { SettingsRow, SettingsSection } from "./controls";
 import { PluginEnableControls } from "./plugin-enable-controls";
 import { CatalogOperationStatus, CommunityPluginBrowser } from "./community-plugin-browser";
 import { communitySource } from "@/src/core";
+import { useT } from "@/components/i18n";
 
 export const PLUGIN_TRUST_WARNING = "Community plugins run unreviewed third-party code. They are not sandboxed and can read or change local files, including your chats and credentials, and make network requests.";
 
 export function PluginsSection({ onOpenSettings, origin = "community" }: { onOpenSettings?: (pluginId: string) => void; origin?: "core" | "community" }) {
+	const t = useT();
 	const { manager, snapshot } = usePlugins();
 	const core = origin === "core";
 	const allowed = snapshot.communityEnabled === true;
 	const modeBusy = snapshot.loading || snapshot.communityChanging || (!allowed && (snapshot.refreshing || snapshot.plugins.some(plugin => plugin.busy)));
 	const plugins = snapshot.plugins.filter(plugin => plugin.info.origin === origin);
 	const installed = snapshot.loading ? <p role="status" className="text-xs text-muted-foreground">Loading plugins…</p>
-		: plugins.length === 0 ? <p className="text-xs text-muted-foreground">{core ? "No Core plugins available." : "No community plugins installed."}</p>
+		: plugins.length === 0 ? <p className="text-xs text-muted-foreground">{core ? t("settings.plugins.emptyCore") : "No community plugins installed."}</p>
 			: plugins.map(plugin => <PluginRow key={plugin.info.id} plugin={plugin} onSettings={() => onOpenSettings?.(plugin.info.id)} />);
 	return <SettingsSection title={core ? "Core plugins" : "Community plugins"} testid={core ? "section-core-plugins" : "section-plugins"}>
 		{snapshot.error && snapshot.error !== snapshot.communityModeError && <p role="alert" className="text-xs text-destructive">{snapshot.error}</p>}

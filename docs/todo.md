@@ -31,12 +31,24 @@ tags. `v0.8.0-ignoro.1` will be the first.
 
 ## 3. Italian for the surfaces the upstream merge brought
 
-The merge arrived with UI that never existed during the i18n wave: the whole
-community-catalog section, the dictation engine rows and their settings, the
-plan chip's "Close the plan" state, and batch-mode dictation wording. All
-English only. [i18n-todo.md](i18n-todo.md) lists them file by file; the Italian
-wording is the owner's call, and the owner's end-to-end click-through is still
-the last task there.
+**Done.** The dictation block (`settings.dictation.*`, `dictLang.label` /
+`hintLabel` / `hintBatch` / `hintCustom`) and the chat lines the merge added
+(`chat.plan`, `chat.closePlan`, `chat.evaluating`, `chat.evaluatingBadge`,
+`chat.thinking`, `chat.thinkingBadge`, `chat.retrying`, `chat.wentWrong`) are
+keyed in English and Italian; the Core-plugins empty state reuses
+`settings.plugins.emptyCore`.
+
+**Won't translate.** The community-plugin surface (catalog browser, restricted
+mode, trust warning, install help) stays English because standard mode hides it
+— `STANDARD_USER_SETTINGS = true` drops that nav entry. Translating it is
+prerequisite work the day it is unhidden; the strings are still literals in
+`components/settings/plugins-section.tsx` and
+`components/settings/community-plugin-browser.tsx`.
+
+**Residual.** A few dictation strings (engine-menu placeholders, Parakeet
+status hints, "Cancel"/"Remove"/"Save", client-authored error lines) remain
+English; [i18n-todo.md](i18n-todo.md) lists them. The owner's end-to-end
+Italian click-through is still the last task there.
 
 ## 4. Local install on this machine
 

@@ -258,30 +258,36 @@ draft release → human reviews/publishes and test-installs.
 ## After the upstream merge (2026-12-07): new English-only surfaces
 
 The merge of upstream `main` (65 commits, up to `e672f28e`) brought UI that
-never existed when the i18n wave ran. Conflicts were resolved by taking
-upstream's behavior and keeping our copy wherever a key already existed, so
-these surfaces are **English only** now and need keys in `en.ts` + `it.ts`:
+never existed when the i18n wave ran. It is now split in two by an owner
+ruling:
 
-- `components/settings/plugins-section.tsx` — the whole community catalog
-  section: restricted mode, catalog browser, listing/operation status, the
-  per-plugin enable controls and the trust warning (`PLUGIN_TRUST_WARNING`
-  changed wording too).
-- `components/settings/keys-section.tsx` — the new dictation engine chooser
-  rows, custom-endpoint dictation settings, Parakeet/Groq settings and the
-  "Audio is sent to …" line. (Group titles and the Deepgram hint are already
-  keyed.)
-- `components/settings/agent-section.tsx` — upstream's advanced-settings
-  toggle markup inside the Models group was not adopted; ours stays keyed.
-  `components/setup-dialog.tsx` still surfaces the server's catalog failure
-  text verbatim (that is the server's string, not ours to translate).
-- `components/settings/dictation-settings.tsx` (new file) — engine labels,
-  model rows and the local-model status copy.
-- `components/chat.tsx` — the plan chip's "Close the plan" state has no key
-  yet; its open state uses `chat.openFullPlan`.
-- `components/dictation-language.tsx` — batch mode reuses
-  `dictLang.triggerHint`, so its tooltip reads "Dictation language:" where
-  upstream says "Dictation language hint:". Needs a second key and the
-  owner's Italian wording.
+**Translated.** The dictation block and the chat lines the merge
+added now use keys — `settings.dictation.*`, `dictLang.label` /
+`dictLang.hintLabel` / `dictLang.hintBatch` / `dictLang.hintCustom`, and
+`chat.plan` / `chat.closePlan` / `chat.evaluating` / `chat.evaluatingBadge` /
+`chat.thinking` / `chat.thinkingBadge` / `chat.retrying` / `chat.wentWrong`.
+The Core-plugins empty state reuses the existing `settings.plugins.emptyCore`.
+
+**Deliberately English (owner ruling, same date).** The whole community-plugin
+surface stays untranslated because it is hidden in the shipped app:
+`STANDARD_USER_SETTINGS = true` (`src/core/settings.ts`) puts Settings in
+standard mode, which drops the Providers and Community-plugins nav entries, so
+`components/settings/community-plugin-browser.tsx` and the community half of
+`components/settings/plugins-section.tsx` (restricted mode, catalog, trust
+warning, install/refresh help, installed-plugins folder actions) are
+unreachable. Unhiding them means translating them first — the strings are all
+still literals in those two files.
+
+**Residual English inside the dictation block**, left alone on purpose (not in
+the owner's approved list): the engine-menu placeholders ("Loading…", "Engine
+not confirmed", "Choose an engine"), the Parakeet status hints ("Downloading
+… of …", "Ready · …"), the "Cancel"/"Remove"/"Save" buttons, and the
+client-authored error lines ("Could not check speech model", "Could not change
+speech model", "Could not check/save transcription server key", "Enter an
+HTTP(S) API base URL and model name"). Note the dictation block itself sits
+behind the hidden Providers section today, so none of it is on screen until
+that section returns.
 
 Rule of thumb for this wave: add keys to BOTH dictionaries, same order, and
-use `useT()`; never translate the server's own error strings.
+use `useT()`; never translate the server's own error strings. `tests/i18n.test.ts`
+fails if a locale invents a `{slot}` the English catalog never fills.
