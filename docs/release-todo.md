@@ -4,43 +4,33 @@ Everything needed to ship desktop releases from this fork, in order.
 (The permanent release process lives in `AGENTS.md` and
 `docs/desktop-release.md`; this file is the one-time fork-setup backlog.)
 
-## 1. Fix the Actions allowlist policy — BLOCKING (root cause of `startup_failure`)
+## 1. Actions allowlist policy — RESOLVED (owner, 2026-12-07)
 
-**Settings → Actions → General → Action permissions**
+The fork now allows all actions and reusable workflows, so runs no longer die
+as `startup_failure` with zero jobs. Confirmed by the runs of 2026-12-04 after
+the change: `Release gates`, `Prepare one draft`, `Package (windows-x64)` and
+`Package (linux-x64)` all succeed. Nothing below needs re-verifying for that
+reason; re-trigger a run by pushing `main` or re-pushing a tag.
 
-**STILL OPEN as of 2026-12-04.** The fork allows only "FreshMedlar actions
-and reusable workflows", but every workflow references actions owned by
-others, so all runs — CI and release alike — die at startup with zero jobs.
-Observed on 2026-11-30 and again on 2026-12-04: the CI run for `main`
-(`ea2096de`, the i18n merge) failed as `startup_failure` with no jobs.
-Nothing below step 1 can be verified until this is changed.
+## 2. Watch the run go green
 
-Actions used by `.github/workflows/*.yml`:
+Status 2026-12-07: **no releases exist yet** — drafts included — so there is
+nothing to review or publish. Windows and Linux build; the macOS job is the
+open problem and is why no Ignoro build is installed on the owner's machine:
 
-- `actions/checkout`
-- `actions/setup-node`
-- `actions/github-script`
-- `actions/upload-artifact`
-- `maxim-lobanov/setup-xcode` (macOS job only)
-
-Fix (either):
-
-- **Recommended:** switch to "Allow all actions and reusable workflows", or
-- Keep the restriction and add allowlist entries for `actions/*` and
-  `maxim-lobanov/setup-xcode`.
-
-After changing, re-trigger the release: the `v0.8.0` tag must be deleted and
-re-pushed (it currently points at the fixed workflow commit, so a plain
-re-push works; ask the agent to do it). Note the tag sits on `8395f0ca`,
-**one commit behind `main`** (`ea2096de`) — worth re-pointing it at current
-`main` while you are re-pushing, so the artifacts match the released tree:
-
-```bash
-git tag -f v0.8.0 main && git push origin :refs/tags/v0.8.0 && git push origin v0.8.0
-```
-
-Also re-push `main` (or touch it) so the CI workflow fires again — the run
-is what proves the policy change worked.
+- `Package (mac-arm64)` on `macos-26` was **cancelled** (queued, then dropped)
+  rather than failing a step. The public API shows the job starting at
+  18:16:19Z and ending cancelled at 18:31:21Z with no step ever reported,
+  which points at the runner/Xcode provisioning path (`macos-26` label,
+  `maxim-lobanov/setup-xcode@v1` with `xcode-version: latest-stable`), not at
+  the build itself. Diagnosing further needs the job log, which requires an
+  authenticated `gh` (not installed here) or the Actions UI.
+- The mac job publishes **unsigned** when the five Apple secrets are absent —
+  that fallback is deliberate (`release.yml`), so a missing certificate is not
+  the cause of the cancellation.
+- Windows/Linux assets are produced but the workflow run as a whole fails
+  while the mac job is unresolved, and the draft is only verified once all 11
+  assets exist.
 
 ## 2. Watch the run go green
 
@@ -100,3 +90,9 @@ unsigned — but required for a Gatekeeper-friendly, auto-updating mac app.
 - Linux: only the **AppImage** auto-updates; `.deb` installs must be
   reinstalled manually.
 - Never change `appId`/product name — it breaks in-place auto-updates.
+- Tags: ours are `v<upstream version>-ignoro.<n>` (`v0.8.0-ignoro.1`). The
+  `v0.8.0` tag now in this repo is upstream's, fetched so we can merge by tag —
+  it is not a fork release and must not be published as one.
+- Release notifications: only the app's own startup check. Nothing else
+  announces a release, and the upstream Discord feed that arrived with the
+  merge was deleted (`discord-progress.yml` only ever ran in upstream's repo).

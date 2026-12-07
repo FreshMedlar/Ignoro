@@ -181,3 +181,6 @@ When making a desktop release, the human must personally do these steps; the age
 6. The repo must stay **public** — the auto-update feed is downloaded anonymously from GitHub Releases.
 7. Auto-update support: macOS and Windows auto-update; on Linux only the **AppImage** auto-updates (`.deb` installs must reinstall manually).
 8. Changing `appId`/product name breaks in-place auto-updates — users then need a fresh install.
+9. The only update notification is the app's own startup check (`checkForUpdates`
+   in `electron/main.cjs`, packaged builds only). Never add a bot, webhook or
+   workflow that announces releases elsewhere, and never point one upstream.

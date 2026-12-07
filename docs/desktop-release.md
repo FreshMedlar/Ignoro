@@ -111,4 +111,4 @@ Sources: [`electron/main.cjs`](../electron/main.cjs), [`desktop-entry.cjs`](../e
 
 After stable publication, [`notify-website.yml`](../.github/workflows/notify-website.yml) dispatches the tag to the website using `WEBSITE_DISPATCH_TOKEN`. Drafts/prereleases do not trigger it. HTTP 204 means the website update was queued, not deployed or publicly verified.
 
-The separately configured [Discord public progress feed](discord-progress.md) listens for public merged-main PRs and published releases (including labeled prereleases). It does not publish releases or change this pipeline; see its owner-only setup, human-publication trigger caveat, and rerun/duplicate limitations before rollout.
+The **only** update notification is the app's own startup check: a packaged build asks GitHub Releases for `latest-*.yml` on launch, downloads silently and shows its in-app banner. No workflow, bot or webhook announces releases anywhere else, and nothing about a release is sent to upstream or a third-party service.
