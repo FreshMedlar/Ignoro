@@ -128,7 +128,10 @@ Community packages use this writable installation layout:
 
 A manifest has `apiVersion: 1`, lowercase-hyphen `id` matching the workspace folder,
 `name`, numeric `x.y.z` `version` and `minAppVersion`; optional fields are `description`,
-`author`, `main`, `backend` and `styles`. At least one of `main` or `backend` is required.
+`author`, `main`, `backend` and `styles`. Both versions must be plain `x.y.z`: the
+app's own version carries a release suffix (`0.8.0-ignoro.1`), and copying that into
+`minAppVersion` makes the package invalid — the loader compares the app's numeric
+triple against your plain minimum. At least one of `main` or `backend` is required.
 Entry filenames name files at the root of `dist/` with their required extensions, not
 paths into source or data. Malformed/incompatible packages are reported without evaluation.
 

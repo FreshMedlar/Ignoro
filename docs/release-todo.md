@@ -34,6 +34,13 @@ Same workflow file, same label, same Xcode step (`maxim-lobanov/setup-xcode@v1`,
 fork simply got no macOS capacity on 2026-12-04. Both attempts that evening
 queued and were dropped identically.
 
+Status 2026-12-07 (later): `package.json` is now `0.8.0-ignoro.1` and the Linux
+artifacts were built and exercised locally —
+`dist/Ignoro-0.8.0-ignoro.1-x86_64.AppImage` boots, starts its server on a
+loopback port and opens its window, with data under `~/.config/Ignoro/data`. The
+updater at the new version reports `No published versions on GitHub`, which is
+correct while only a draft exists. Nothing is published, so nothing updates.
+
 Next step: re-run the macOS job (Re-run failed jobs on the `v0.7.1` "Desktop
 release" run) and watch whether a runner is assigned before it is cancelled. If
 it queues again, check `githubstatus.com` history and GitHub support; the

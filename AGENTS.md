@@ -163,6 +163,33 @@ per run. The settings row reads the RAW record, so it must ask
 `toolEnabledByDefault(id)` as well, or it will render on while the agent runs
 without it.
 
+# Release versions and builds
+
+Our version is `<upstream version>-ignoro.<n>` (`0.8.0-ignoro.1`), a semver
+prerelease on purpose: the suffix says which upstream release the build carries.
+That has one consequence that must be preserved everywhere — **compatibility
+reads the numeric triple, plugin manifests do not get the suffix**:
+
+- `src/core/plugins.ts` validates the APP version through `appVersionTriple`
+  (accepts `x.y.z` plus an optional `-suffix`), while manifest `version` and
+  `minAppVersion` stay strictly `x.y.z`. Loosening the manifest rule breaks
+  authors; tightening the app rule rejects every plugin with "Plugin is
+  disabled or unavailable", core plugins included. Both halves are pinned in
+  `tests/version-compatibility.test.ts`.
+- `compareCommunityVersions` compares triples for the same reason: a suffixed
+  version split on `.` yields `NaN` and silently matches no catalogue release.
+- `scripts/build-plugin-authoring.mjs` stamps the TRIPLE into example
+  manifests' `minAppVersion` and keeps the full version only in `bundle.json`.
+- Semver would rank a prerelease below its release, so do not "fix" any of this
+  by making `0.8.0-ignoro.1` mean less than `0.8.0`.
+
+Build steps report failure only if you let them: `npm run build | tail -3` exits
+with `tail`'s status, so a failed build looks successful and the previous
+`.next` gets packaged — that is how one broken server bundle shipped into an
+AppImage. Run each step on its own, check `$?`, and verify the fix is present in
+the artifact (`grep` the packaged `src/` or the compiled chunks) before calling
+a build good.
+
 # Release checklist — remind the human
 
 When making a desktop release, the human must personally do these steps; the agent should remind them:
