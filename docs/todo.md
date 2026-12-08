@@ -5,19 +5,29 @@ backlog in [release-todo.md](release-todo.md) and the localization handoff in
 [i18n-todo.md](i18n-todo.md). Process rules live in `AGENTS.md`.
 
 State: `main` carries the merged upstream v0.8.0 tree, the fork is renamed
-throughout, versions are `0.8.0-ignoro.1`, and the Windows/Linux build path is
-green. Nothing is published.
+throughout, versions are `0.8.0-ignoro.1`. The first release is launched: the
+tag `v0.8.0-ignoro.1` is pushed and its draft holds the 6 windows/linux
+assets; only the mac job is pending GitHub's arm64 queue. Nothing is
+published.
 
-## 1. Ship the first fork release — blocked on the macOS runner
+## 1. Ship the first fork release — blocked on the macOS arm64 queue
 
-- **Blocker.** `Package (mac-arm64)` on `macos-26` is cancelled with
-  `runner_name: ""` and zero steps: GitHub assigns no runner, so no build ever
-  runs. Reproduced on three attempts; upstream's identical job succeeds, so the
-  workflow is not the fault. `Standalone (mac-arm64)` in CI fails the same way,
-  which is why the CI badge is red while every other job is green.
-  Next: retry when the pool is healthy, then GitHub support if it persists.
-- Once mac produces assets, the draft holds 11 and the human steps follow:
-  review, write notes, **Publish**, then test-install an artifact.
+- **Blocker.** `Package (mac-arm64)` on `macos-26` loses GitHub's arm64 queue
+  lottery: the job queues ~15 minutes, then GitHub auto-cancels it with "The
+  job was not acquired by Runner of type hosted even after multiple attempts".
+  Upstream's identical job succeeds — the pool is intermittently healthy — and
+  `Standalone (mac-arm64)` in CI reddens the badge for the same reason.
+- **2026-12-08:** the release was launched (tag `v0.8.0-ignoro.1`, run
+  48180983005): gates green, draft created, windows and linux packaged and
+  uploaded (6 of 11 assets). Mac lost the queue twice — the first attempt plus
+  one `rerun --failed` — so the owner stopped the retry loop for the night.
+- **Next: restart the retry loop** (owner plan: tomorrow). The exact commands
+  are §2 of [release-todo.md](release-todo.md); in short, re-run only the
+  failed mac job every ~20 minutes — the tag and draft already exist and
+  nothing is re-pushed — until a runner picks it up.
+- Once mac lands its 5 assets the draft holds 11, `Verify draft release` gates
+  it automatically, and the human steps follow: review, write notes,
+  **Publish**, then test-install an artifact.
 - The auto-updater cannot be proven until something is published: it currently
   reports `No published versions on GitHub`, which is correct while only a
   draft exists. `allowPrerelease` is already set, so `-ignoro.N` builds will be

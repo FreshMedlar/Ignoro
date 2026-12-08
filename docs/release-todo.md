@@ -41,10 +41,43 @@ loopback port and opens its window, with data under `~/.config/Ignoro/data`. The
 updater at the new version reports `No published versions on GitHub`, which is
 correct while only a draft exists. Nothing is published, so nothing updates.
 
-Next step: re-run the macOS job (Re-run failed jobs on the `v0.7.1` "Desktop
-release" run) and watch whether a runner is assigned before it is cancelled. If
-it queues again, check `githubstatus.com` history and GitHub support; the
-build itself is untested and unproven either way.
+Status 2026-12-08: the first `v0.8.0-ignoro.1` attempt (run 48180983005) got
+six assets of the way — gates green, draft created, windows and linux packaged
+and uploaded — then `Package (mac-arm64)` queued ~15 minutes and GitHub
+auto-cancelled it with the annotation "The job was not acquired by Runner of
+type hosted even after multiple attempts" (plus the notice that arm64 runners
+"may experience longer queue times" due to capacity). One `rerun --failed`
+bought a fresh ~15-minute window and lost the same lottery; the owner then
+stopped the loop for the night (the run is cancelled; the draft and its 6
+assets survive). The same day upstream's identical `macos-26` jobs DID get
+runners (21:09 and 22:39 UTC), so the pool is intermittently healthy — a
+queue lottery, not a fork-specific block.
+
+The retry loop (restart it — owner plan 2026-12-08, stopped for the night):
+
+1. The tag `v0.8.0-ignoro.1` is pushed and the draft already holds the 6
+   windows/linux assets. Do NOT re-push the tag or touch the draft.
+2. Re-run only the failed mac job — each invocation is a fresh, free
+   ~15-minute queue window:
+   `gh run rerun 48180983005 -R FreshMedlar/Ignoro --failed`
+   If GitHub refuses because the run is cancelled, re-run all jobs instead
+   (safe, slower: gates re-check and windows/linux re-upload their
+   same-named assets into the same draft):
+   `gh run rerun 48180983005 -R FreshMedlar/Ignoro`
+3. Repeat every ~20 minutes (the Vibe session babysat this with a 20-minute
+   cron loop); off-peak hours queue better.
+4. When a runner picks it up: ~20–40 minutes of build (Apple's notarization
+   queue can stretch it; the job timeout is 180 min), mac uploads its five
+   assets — dmg, updater zip, their blockmaps, `latest-mac.yml` — making the
+   draft hold 11, and `Verify draft release` runs the 11-asset + feed check
+   automatically. The mac build itself is unproven until that first success.
+5. Green run → the human steps in §4 below.
+6. If days of retries keep losing: GitHub support (the annotation pair above
+   is the evidence), or revisit the alternatives the owner has not chosen —
+   a paid larger `macos-26` runner (billed per minute even on public repos;
+   needs billing, a `runs-on` edit and a re-tag), or dropping the layered
+   icon so packaging can run on the big `macos-15` arm64 pool
+   (`.github/workflows/release.yml` records why `macos-26` is pinned).
 
 While the mac job is unresolved the workflow fails and `Verify draft release`
 never runs, so no release can be published — this is also why no Ignoro build
@@ -95,10 +128,10 @@ unsigned — but required for a Gatekeeper-friendly, auto-updating mac app.
 - Linux: only the **AppImage** auto-updates; `.deb` installs must be
   reinstalled manually.
 - Never change `appId`/product name — it breaks in-place auto-updates.
-- Tags: ours are `v<upstream version>-ignoro.<n>` — the next one is
-  `v0.8.0-ignoro.1`. The fork carries no tags at all now: `v0.7.1` was retired
-  and deleted with its draft. Upstream's own tags (including `v0.8.0`) live in
-  the local clone so we can merge by tag; they are not fork releases.
+- Tags: ours are `v<upstream version>-ignoro.<n>` — `v0.8.0-ignoro.1` is
+  pushed (run 48180983005); `v0.7.1` was retired and deleted with its draft.
+  Upstream's own tags (including `v0.8.0`) live in the local clone so we can
+  merge by tag; they are not fork releases.
 - Release notifications: only the app's own startup check. Nothing else
   announces a release, and the upstream Discord feed that arrived with the
   merge was deleted (`discord-progress.yml` only ever ran in upstream's repo).
