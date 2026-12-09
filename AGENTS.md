@@ -20,6 +20,19 @@ the fork's history, and in the original LearnHarness installation described
 below. Do not add or leave any link, endpoint or default that points a user at
 LearnHarness; say so instead of working around it.
 
+# The companion repo — ignoro-billing (not this project)
+
+`~/Projects/ignoro-billing` is the other half of the product: a separate,
+non-AGPL repo holding the hosted billing & token proxy at
+`api.magistro.education` (FastAPI + Stripe EUR + SQLite behind Caddy; GitHub
+`FreshMedlar/ignoro-billing`; deployed by rsync to `/opt/ignoro-billing` on
+the VPS, never from this repo). It owns accounts, profile wallets, credit
+packs, referral codes and the `/app` dashboard; this harness only talks to it
+as an OpenAI-compatible client (`IGNORO_API_KEY` / `IGNORO_API_BASE_URL`, the
+loopback connect flow in `src/server/ignoro-auth.ts`). Anything about
+payments, packs, balances, wallets or login behavior is changed there, never
+here — read its own `AGENTS.md` before touching it.
+
 ## The original LearnHarness on this machine — not this project
 
 A separate, genuine LearnHarness installation exists on the owner's machine. It
