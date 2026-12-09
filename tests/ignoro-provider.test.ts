@@ -16,11 +16,11 @@ const { ignoroProxyBaseUrl, syncIgnoroProvider } = await import("../src/server/i
 const { piModels } = await import("../src/agent/models.ts");
 
 describe("Ignoro token proxy provider", () => {
-	it("defaults base URL to localhost proxy and rejects malformed URLs", () => {
-		assert.equal(resolveIgnoroBaseUrl(undefined), "http://localhost:8000/v1");
+	it("defaults base URL to the hosted service and rejects malformed URLs", () => {
+		assert.equal(resolveIgnoroBaseUrl(undefined), "https://api.magistro.education/v1");
 		assert.equal(resolveIgnoroBaseUrl("https://api.ignoro.example/v1/"), "https://api.ignoro.example/v1");
-		assert.equal(resolveIgnoroBaseUrl("ftp://invalid.example/v1"), "http://localhost:8000/v1");
-		assert.equal(resolveIgnoroBaseUrl("https://user:pass@evil.example/v1"), "http://localhost:8000/v1");
+		assert.equal(resolveIgnoroBaseUrl("ftp://invalid.example/v1"), "https://api.magistro.education/v1");
+		assert.equal(resolveIgnoroBaseUrl("https://user:pass@evil.example/v1"), "https://api.magistro.education/v1");
 	});
 
 	it("registers ignoro provider when IGNORO_API_KEY is saved and unregisters on delete", async () => {

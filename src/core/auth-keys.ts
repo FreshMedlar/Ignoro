@@ -159,18 +159,20 @@ export const CUSTOM_PROVIDER = {
 
 /**
  * The Ignoro hosted/local token proxy provider. Points the app's LLM calls
- * to the separate OpenAI-compatible proxy backend (Phase 1 / 2) using an
- * env-configured or user-saved personal API token (`IGNORO_API_KEY`).
+ * to the separate OpenAI-compatible proxy backend using an env-configured or
+ * user-saved personal API token (`IGNORO_API_KEY`). The default is the hosted
+ * billing service end users buy credit on; `IGNORO_API_BASE_URL` (dev
+ * `.env.local`) overrides it to target a local proxy.
  */
 export const IGNORO_PROVIDER = {
 	id: "ignoro",
 	envVar: "IGNORO_API_KEY",
 	baseUrlEnvVar: "IGNORO_API_BASE_URL",
 	label: "Ignoro",
-	defaultBaseUrl: "http://localhost:8000/v1",
+	defaultBaseUrl: "https://api.magistro.education/v1",
 } as const;
 
-/** Resolve the Ignoro proxy base URL from env, falling back to localhost. */
+/** Resolve the Ignoro proxy base URL from env, falling back to the hosted service. */
 export function resolveIgnoroBaseUrl(rawUrl: string | undefined = undefined): string {
 	const candidate = rawUrl?.trim();
 	if (!candidate) return IGNORO_PROVIDER.defaultBaseUrl;

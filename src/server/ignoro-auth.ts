@@ -80,7 +80,9 @@ export function beginIgnoroConnect(appOrigin: string): { state: string; authUrl:
 	pendingStates().set(state, { expiresAt: Date.now() + CONNECT_TTL_MS });
 
 	const redirectUri = `${origin}/api/auth/ignoro/callback`;
-	const authUrl = `${ignoroWebUrl()}/?connect=1&redirect_uri=${encodeURIComponent(redirectUri)}&state=${encodeURIComponent(state)}`;
+	// The connect flow lives on the account dashboard page (`/app` — it reads
+	// ?connect=1 and calls /auth/connect-token), NOT on the landing page.
+	const authUrl = `${ignoroWebUrl()}/app?connect=1&redirect_uri=${encodeURIComponent(redirectUri)}&state=${encodeURIComponent(state)}`;
 	return { state, authUrl };
 }
 

@@ -19,7 +19,7 @@ const { syncIgnoroProvider } = await import("../src/server/ignoro-provider.ts");
 
 describe("Ignoro browser-redirect auth flow", () => {
 	it("derives the billing web URL by stripping trailing /v1", () => {
-		assert.equal(resolveIgnoroWebUrl(undefined), "http://localhost:8000");
+		assert.equal(resolveIgnoroWebUrl(undefined), "https://api.magistro.education");
 		assert.equal(resolveIgnoroWebUrl("http://127.0.0.1:8000/v1/"), "http://127.0.0.1:8000");
 		assert.equal(resolveIgnoroWebUrl("https://api.ignoro.example/v1"), "https://api.ignoro.example");
 	});
@@ -40,6 +40,7 @@ describe("Ignoro browser-redirect auth flow", () => {
 			const { state, authUrl } = beginIgnoroConnect("http://localhost:3000");
 			const parsed = new URL(authUrl);
 			assert.equal(parsed.origin, "https://billing.ignoro.example");
+			assert.equal(parsed.pathname, "/app", "the connect flow lives on the dashboard page, not the landing page");
 			assert.equal(parsed.searchParams.get("connect"), "1");
 			assert.equal(parsed.searchParams.get("redirect_uri"), "http://localhost:3000/api/auth/ignoro/callback");
 			assert.equal(parsed.searchParams.get("state"), state);

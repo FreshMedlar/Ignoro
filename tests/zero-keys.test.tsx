@@ -85,7 +85,7 @@ describe("SetupIgnoroBody — standard-user browser sign-in screen", () => {
 		const html = renderToStaticMarkup(
 			createElement(SetupIgnoroBody, {
 				...base,
-				authUrl: "http://localhost:8000/?connect=1&redirect_uri=http%3A%2F%2Flocalhost%3A3000%2Fapi%2Fauth%2Fignoro%2Fcallback&state=abc",
+				authUrl: "https://api.magistro.education/app?connect=1&redirect_uri=http%3A%2F%2Flocalhost%3A3000%2Fapi%2Fauth%2Fignoro%2Fcallback&state=abc",
 			}),
 		);
 		assert.ok(html.includes('data-testid="setup-ignoro-waiting"'));

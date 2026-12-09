@@ -1,7 +1,8 @@
 /**
  * Ignoro token proxy provider (Phase 1 step 6): routes LLM calls to the
  * separate Ignoro OpenAI-compatible proxy (`IGNORO_API_BASE_URL`, default
- * `http://localhost:8000/v1`) using the user's personal `IGNORO_API_KEY`.
+ * the hosted service `https://api.magistro.education/v1`) using the user's
+ * personal `IGNORO_API_KEY`.
  * No billing logic or secrets are embedded in the distributed app.
  */
 

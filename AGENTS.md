@@ -171,7 +171,9 @@ records the loopback port, the window and the updater's result.
 ## Optional env (`.env.local`, never committed)
 
 - `IGNORO_API_KEY` — personal token for the Ignoro token proxy
-- `IGNORO_API_BASE_URL` — proxy base URL (defaults to `http://localhost:8000/v1`)
+- `IGNORO_API_BASE_URL` — proxy base URL (defaults to the hosted service
+  `https://api.magistro.education/v1`; set `http://localhost:8000/v1` here to
+  point a dev build at a local proxy)
 
 # Localization (English/Italian)
 
