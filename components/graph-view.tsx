@@ -73,7 +73,7 @@ import { SettingsSlider as SettingSlider } from "@/components/settings/controls"
 import Link from "next/link";
 import { FileTextIcon, ListTreeIcon, Loader2Icon, SearchIcon, SettingsIcon, WaypointsIcon } from "lucide-react";
 import { graphFolderIds, graphFolderVisibleIds, incrementalLayout, propositionSessionHref, type GraphCostSummary, type GraphNode, type GraphSnapshot, type MessageKey } from "@/src/core";
-import { planCostLabel } from "@/components/usage-format";
+import { formatCredits, planCostLabel } from "@/components/usage-format";
 import { CLUSTER_LIGHTNESS, GraphCanvasRenderer, type GraphRenderSettings } from "./graph-canvas.ts";
 import { useAppearance } from "@/components/settings/appearance";
 import { usePopoverDismiss } from "@/components/popover-dismiss";
@@ -277,10 +277,10 @@ function timeAgo(startedAt: number): string {
 	return `${Math.round(hours / 24)}d`;
 }
 
-/** Run/stage cost at 3 decimals (pipeline pennies are real money at this
- *  scale); headline totals use 2. Null (unpriced model) renders "—". */
+/** Run/stage cost as estimated wallet credits (sub-credit renders
+ *  "<1 credit", never a fake zero). Null (unpriced model) renders "—". */
 function fmtRunCost(dollars: number | null, providers: readonly string[] = []): string {
-	return planCostLabel(dollars, providers, (value) => `$${value.toFixed(3)}`);
+	return planCostLabel(dollars, providers, formatCredits);
 }
 function graphProviders(value: { subscriptionRuns?: number; subscriptionProviders?: string[] }): string[] {
 	return value.subscriptionProviders ?? ((value.subscriptionRuns ?? 0) > 0 ? ["ChatGPT"] : []);
@@ -290,7 +290,7 @@ function graphUsageLabel(costs: Pick<GraphCostSummary, "stages">): string {
 	const providers = [...new Set(stages.flatMap(graphProviders))];
 	const priced = stages.some((stage) => stage.runs - stage.unpricedRuns - (stage.subscriptionRuns ?? 0) > 0);
 	const dollars = displayCostTotals(costs).totalDollars;
-	return planCostLabel(priced ? dollars : null, providers, (value) => `$${value.toFixed(2)}`);
+	return planCostLabel(priced ? dollars : null, providers, formatCredits);
 }
 
 /**

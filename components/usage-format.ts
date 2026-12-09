@@ -1,14 +1,28 @@
 /**
  * Money/token presentation helpers (wave-4 observability UI) — shared by the
  * activity dock and the stats bar. Pure; exported for tests.
+ *
+ * Usage money is displayed in Ignoro wallet credits, the same unit the billing
+ * dashboard sells and drains (100,000 credits = €1 of wallet): the estimate is
+ * inferred upstream USD (Pi's catalog) and the Ignoro proxy charges the wallet
+ * at USD_TO_EUR_RATE (0.95) × PRICE_MULTIPLIER (2.0, off-peak) — hence 190,000
+ * credits per upstream dollar. KEEP IN SYNC with ignoro-billing's
+ * `USD_TO_EUR_RATE` / `PRICE_MULTIPLIER` (see its AGENTS.md): if the proxy's
+ * margin changes, this constant changes with it. Peak-window turns cost 2×
+ * this estimate.
  */
+const CREDITS_PER_USD = 190_000;
 
-/** USD for cent-scale money: >= $1 keeps two decimals, smaller keeps four. */
-export function formatUsd(c: number): string {
-	return c >= 1 ? `$${c.toFixed(2)}` : `$${c.toFixed(4)}`;
+/** Estimated wallet-credit drain: `$0.004` → "760 credits". Sub-credit stays
+ * honest as "<1 credit"; a KNOWN zero renders "0 credits" — distinct from the
+ * "—" the unknown/unpriced path shows. */
+export function formatCredits(dollars: number): string {
+	const credits = Math.round(dollars * CREDITS_PER_USD);
+	if (credits < 1) return dollars > 0 ? "<1 credit" : "0 credits";
+	return `${formatTokens(credits)} credits`;
 }
 
-export function planCostLabel(dollars: number | null, subscription: boolean | string | readonly string[] | undefined, format = formatUsd): string {
+export function planCostLabel(dollars: number | null, subscription: boolean | string | readonly string[] | undefined, format = formatCredits): string {
 	const labels = subscription === true ? ["ChatGPT"] : typeof subscription === "string" ? [subscription] : Array.isArray(subscription) ? [...new Set(subscription)] : [];
 	return [...(dollars === null ? [] : [format(dollars)]), ...labels].join(" + ") || "—";
 }

@@ -6,6 +6,7 @@ import { renderWithInteractionLayers as renderToStaticMarkup } from "./interacti
 import { GraphCostControl } from "../components/graph-view.tsx";
 import { graphCostSummary } from "../src/core/cost-summary.ts";
 import { callCost } from "../src/server/pricing.ts";
+import { formatCredits } from "../components/usage-format.ts";
 import type { CallUsage, ExtractionRunUsage } from "../src/core/contracts.ts";
 
 const usage = (over: Partial<CallUsage> = {}): CallUsage => ({ inputTokens: 1000, outputTokens: 100, cacheReadTokens: 0, cacheWriteTokens: 20_000, reasoningTokens: 0, ...over });
@@ -21,21 +22,21 @@ test("wholly unpriced historical graph costs render unknown, not known-zero doll
 	assert.equal(costs.stages.extraction.unpricedRuns, 1);
 	const html = headline([historical]);
 	assert.match(html, />—<\/button>/);
-	assert.doesNotMatch(html, /\$0\.00/);
+	assert.doesNotMatch(html, /0 credits/, "unknown must not render as a known zero");
 });
 
 test("known zero, mixed priced/unknown, and subscription headline semantics stay distinct", () => {
 	const zero = run([usage({ inputTokens: 0, outputTokens: 0, cacheWriteTokens: 0 })]);
-	assert.match(headline([zero]), />\$0\.00<\/button>/, "known zero is not unknown");
+	assert.match(headline([zero]), />0 credits<\/button>/, "known zero is not unknown");
 	const priced = run([usage({ cacheWrite1hTokens: 0 })]);
 	const historical = run([usage()], undefined, 2);
 	const mixed = summary([priced, historical]);
 	assert.equal(mixed.unpricedRuns, 1);
 	assert.ok(mixed.totalDollars > 0);
-	assert.match(headline([priced, historical]), new RegExp(`>\\$${mixed.totalDollars.toFixed(2).replace(".", "\\.")}<\\/button>`));
+	assert.match(headline([priced, historical]), new RegExp(`>${formatCredits(mixed.totalDollars)}<\\/button>`));
 	const plan = run([usage()], "chatgpt:fixture");
 	assert.match(headline([plan]), />ChatGPT<\/button>/);
-	assert.match(headline([plan, zero]), />\$0\.00 \+ ChatGPT<\/button>/);
+	assert.match(headline([plan, zero]), />0 credits \+ ChatGPT<\/button>/);
 });
 
 test("graph stage and recent-run aggregates preserve known one-hour cache writes", () => {

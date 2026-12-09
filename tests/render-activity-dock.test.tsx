@@ -5,7 +5,7 @@ import { parseHTML } from "linkedom";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { ActivitySection, formatElapsed, toBlobs, type ActivityFeed, type FeedExtraction } from "../components/activity-dock.tsx";
-import { formatTokens, formatUsd } from "../components/usage-format.ts";
+import { formatCredits, formatTokens } from "../components/usage-format.ts";
 import { jobCost } from "../src/server/pricing.ts";
 
 // The section's pure layer: folds, formatting, and blob order — then the SSR
@@ -203,9 +203,10 @@ describe("activity dock pure layer", () => {
 		assert.equal(formatElapsed(4_320_000), "1h 12m");
 	});
 
-	it("formatUsd keeps four decimals under $1, two above", () => {
-		assert.equal(formatUsd(0.0014), "$0.0014");
-		assert.equal(formatUsd(1.5), "$1.50");
+	it("formatCredits estimates wallet credits from upstream USD (× 190,000)", () => {
+		assert.equal(formatCredits(0.004), "760 credits");
+		assert.equal(formatCredits(1.5), "285k credits");
+		assert.equal(formatCredits(0.000001), "<1 credit", "sub-credit stays honest, never a fake 0");
 	});
 
 	it("formatTokens trims (never 38.0k)", () => {
@@ -274,9 +275,9 @@ describe("activity section render", () => {
 				}}
 			/>,
 		);
-		// two identical priced jobs → 2 × $0.002 = $0.0040 total (pi prices,
-		// glm-5.3-flash drifted in pi-ai 0.87.1)
-		assert.match(html, /activity-total-cost[^>]*>\$0\.0040</);
+		// two identical priced jobs → 2 × $0.002 = $0.004 upstream → 760
+		// wallet credits (pi prices, glm-5.3-flash drifted in pi-ai 0.87.1)
+		assert.match(html, /activity-total-cost[^>]*>760 credits</);
 	});
 
 	it("expanded card: END stays on the face row, the title isn't repeated (#450)", async () => {

@@ -39,7 +39,7 @@ test("meter keeps its measured numerator across selected-model/catalog changes, 
 		assert.equal(context(), "83k / 200k", "only denominator changes");
 		await act(async () => root.render(<StatsBar chatId="fixture" turns={[turn]} contextTokens={null} pricing={pricing} />));
 		assert.equal(context(), "? / 200k");
-		assert.equal(host.querySelector('[data-testid="stats-cost"]')?.textContent, "$0.0030", "summary spending is still visible");
+		assert.equal(host.querySelector('[data-testid="stats-cost"]')?.textContent, "570 credits", "summary spending is still visible");
 		await act(async () => root.render(<StatsBar chatId="fixture" turns={[turn]} contextTokens={72_000} pricing={pricing} />));
 		assert.equal(context(), "72k / 200k");
 	} finally {

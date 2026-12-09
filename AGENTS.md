@@ -31,7 +31,11 @@ packs, referral codes and the `/app` dashboard; this harness only talks to it
 as an OpenAI-compatible client (`IGNORO_API_KEY` / `IGNORO_API_BASE_URL`, the
 loopback connect flow in `src/server/ignoro-auth.ts`). Anything about
 payments, packs, balances, wallets or login behavior is changed there, never
-here — read its own `AGENTS.md` before touching it.
+here — read its own `AGENTS.md` before touching it. Usage estimates (stats
+bar, activity dock, graph pill) display in wallet credits: `CREDITS_PER_USD`
+in `components/usage-format.ts` = the proxy's `USD_TO_EUR_RATE` ×
+`PRICE_MULTIPLIER` × 100,000 credits/€ — a margin change there is a display
+change here; change them together.
 
 ## The original LearnHarness on this machine — not this project
 
