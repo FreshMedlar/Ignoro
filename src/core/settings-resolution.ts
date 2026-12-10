@@ -33,6 +33,7 @@ import {
 	FACTORY_SETTINGS,
 	MODEL_SLOTS,
 	ROLE_SLOT,
+	STANDARD_USER_SETTINGS,
 	type AgentSettings,
 	type AppearanceSettings,
 	type BackgroundModelRole,
@@ -118,12 +119,19 @@ export interface EffectiveSettings {
  *  model override over the STRONG slot, each field independent (a bare
  *  chat thinking level rides the strong slot's model). null = no model
  *  anywhere — the turn gate refuses with the 503 models_not_configured
- *  envelope. */
+ *  envelope.
+ *
+ *  Standard mode (owner 2026-12-10): the proxy's model policy owns the
+ *  conversation model — a per-chat pin is creation-time artifact data
+ *  (stamped before the policy/catalog loaded), never a runtime choice, so
+ *  it never overrides the policy-overlaid strong slot. Dev builds keep the
+ *  picker and the chat pin. */
 export function resolveConversationSpec(
 	chat: ChatSettings | undefined,
 	strong: EffectiveSlot | null,
 ): EffectiveModelSpec | null {
-	const model = chat?.model ?? (strong ? { provider: strong.provider, id: strong.id } : undefined);
+	const pinned = STANDARD_USER_SETTINGS ? undefined : chat?.model;
+	const model = pinned ?? (strong ? { provider: strong.provider, id: strong.id } : undefined);
 	if (!model) return null;
 	return {
 		provider: model.provider,

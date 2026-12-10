@@ -219,7 +219,9 @@ test("chat-handler saves the genuine native answer before teacher construction, 
 	global.__lhPlugins = { host: { resolveQuestionType: () => resolutionStatus === "available" ? { status: "available", definition, signal: contribution.signal, requireActive() {} } : { status: resolutionStatus } }, ready: Promise.resolve() };
 	try {
 		const chat = stores.chatStore.createChat("Isolated native question lifecycle");
-		stores.chatStore.saveSettings(chat.id, { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } });
+		// Standard mode (owner 2026-12-10): the conversation runs the strong slot
+		// in the settings record; a per-chat model pin never runs.
+		stores.settingsStore.writeSettings({ version: 1, models: { strong: { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } } } });
 		stores.chatStore.saveMessages(chat.id, canonical);
 		const availableDto = await (await recordRoute.GET(new Request("http://fixture/chat"), { params: Promise.resolve({ id: chat.id }) })).json();
 		assert.deepEqual(availableDto.pluginQuestionAvailability, { questionId: snapshot.questionId, status: "available" });

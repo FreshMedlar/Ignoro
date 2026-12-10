@@ -27,6 +27,7 @@ const { createPracticeAgent } = await import("../src/agent/teacher-agent.ts");
 const { pluginProblemTools } = await import("../src/agent/plugin-problem-tools.ts");
 const { chatStore } = await import("../src/store/chats.ts");
 const { runningTurn } = await import("../src/server/turn-runs.ts");
+const { readSettings, writeSettings } = await import("../src/store/settings.ts");
 const { activeProblemOf, modelSolutionForConclude, newUserMessage } = await import("../src/core/native-messages.ts");
 const { readPluginProblemSnapshot, readPluginProblemSubmission } = await import("../src/core/plugin-problems.ts");
 const host = await getPluginHost(); await host.setCommunityEnabled(true);
@@ -39,7 +40,11 @@ after(async () => { unregister(); await host.dispose(); globalThis.fetch = realF
 
 test("real coding registration poses once, processes revisions before continuation, and reveals only through native conclude", { timeout: 15000 }, async () => {
   const chat = chatStore.createChat("Isolated coding practice", "practice");
-  chatStore.saveSettings(chat.id, { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } });
+  // Standard mode (owner 2026-12-10): the conversation model is the settings
+  // record's strong slot — the per-chat pin never runs, so the slot carries
+  // the scripted turn's model (merged over the record, never replacing it).
+  const record = readSettings() ?? { version: 1 };
+  writeSettings({ ...record, models: { ...record.models, strong: { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } } } });
   const practice = host.agentContributions({ chatId: chat.id, agent: "practice" }, ["problem", "conclude"]);
   const teacher = host.agentContributions({ chatId: chat.id, agent: "teacher" }, []);
   const prober = host.agentContributions({ chatId: chat.id, agent: "prober" }, []);

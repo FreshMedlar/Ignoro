@@ -28,6 +28,7 @@ after(() => {
 });
 const { POST } = await import("../app/api/chats/[id]/dismiss/route.ts");
 const { chatStore } = await import("../src/store/chats.ts");
+const { writeSettings } = await import("../src/store/settings.ts");
 const { claimPreparingTurn } = await import("../src/server/turn-preparation.ts");
 const { isTurnRunning } = await import("../src/server/turn-liveness.ts");
 const { runningTurn, abortTurn } = await import("../src/server/turn-runs.ts");
@@ -243,7 +244,9 @@ for (const kind of ["question", "problem"] as const) test(`builtin idle ${kind} 
 test("route cancellation waits for the actual cooperative grader cleanup; handler finally applies the park before releasing ownership", { timeout: 10000 }, async t => {
 	const f = fixture(t, 2), started = deferred<void>(), aborted = deferred<void>(), cleanup = deferred<void>();
 	t.after(() => { abortTurn(f.id); cleanup.resolve(); });
-	chatStore.saveSettings(f.id, { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } });
+	// Standard mode (owner 2026-12-10): the conversation runs the strong slot
+	// in the settings record; a per-chat model pin never runs.
+	writeSettings({ version: 1, models: { strong: { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } } } });
 	let gradingSignal!: AbortSignal, grades = 0, factories = 0, callbackSettled = false;
 	const definition = {
 		id: "code", contractVersion: 1,

@@ -3,10 +3,8 @@ import assert from "node:assert/strict";
 import { type Model } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
 import type { AgentEvent, AgentMessage } from "@earendil-works/pi-agent-core";
-import { piModels, piEngineForSpec, APP_IDENTITY } from "../src/agent/models.ts";
 import { refreshChatGPTModels, chatGPTScopeCurrent } from "../src/agent/chatgpt-bridge.ts";
 import { ChatGPTRequestCycle } from "../src/agent/chatgpt-request-cycle.ts";
-import { createTeacherAgent } from "../src/agent/teacher-agent.ts";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -16,6 +14,12 @@ process.env.LH_AUTH_FILE = path.join(scratch, "auth.json");
 fs.writeFileSync(process.env.LH_AUTH_FILE, "{}");
 const { runPiTurn } = await import("../src/server/pi/ui-stream.ts");
 const { projectedContextTokens } = await import("../src/server/compaction.ts");
+// Runtime imports follow isolation (the cache-retention idiom): static
+// models.ts/teacher-agent.ts imports hoisted config.ts above the LH_DATA_DIR
+// seam, so the settings record the strong slot needs landed in the repo's
+// data/ — one file shared between concurrently running test processes.
+const { piModels, piEngineForSpec, APP_IDENTITY } = await import("../src/agent/models.ts");
+const { createTeacherAgent } = await import("../src/agent/teacher-agent.ts");
 import { newUserMessage, newNextMessage, newThinkingMessage, newAnswerResult, reconstructRequestCause, concludedByDismissalPair, type LhMessage } from "../src/core/native-messages.ts";
 
 const originalSend = Object.getOwnPropertyDescriptor(process, "send");
@@ -193,11 +197,15 @@ for (const admission of ["accepted", "denied"] as const) test(`handler publishes
  epoch++; revision++; background = true; cut = admission === "denied" ? "lease" : "none"; leases = []; fetches = 0; toolFirst = false;
  await refreshChatGPTModels([model]);
  const { chatStore } = await import("../src/store/chats.ts");
+ const { writeSettings } = await import("../src/store/settings.ts");
  const { handleChatInput } = await import("../src/server/chat-handler.ts");
  const { runningTurn } = await import("../src/server/turn-runs.ts");
  const { sideConversationEntries } = await import("../src/core/side-chat.ts");
  const chat = chatStore.createChat(`Native side admission ${admission}`);
  chatStore.saveSettings(chat.id, { model: { provider: "chatgpt", id: model.id } });
+ // Standard mode (owner 2026-12-10): the conversation resolves the strong
+ // slot — the chat pin above is creation-time artifact data that never runs.
+ writeSettings({ version: 1, models: { strong: { model: { provider: "chatgpt", id: model.id } } } });
  const previous = { role: "assistant", id: "previous_teacher", api: "openai-responses", provider: "chatgpt", model: model.id,
   content: [{ type: "text", text: "An earlier completed explanation." }], stopReason: "stop", timestamp: 1,
   usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },

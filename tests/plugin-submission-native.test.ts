@@ -41,7 +41,13 @@ function registerModels() {
 	piModels().setProvider(createProvider({ id: provider, models: [model, textModel], auth: { apiKey: { name: "fixture", resolve: async () => ({ auth: {} }) } }, api: { stream, streamSimple: stream } }));
 }
 registerModels();
-stores.settingsStore.writeSettings({ version: 1, graph: { enabled: false }, models: { strong: { model: { provider, id: model.id } } } });
+// Standard mode (owner 2026-12-10): the conversation model is the settings
+// record's strong slot — tests that need a different effective model switch
+// the slot through this helper (a per-chat model pin never runs).
+function writeStrong(id: string) {
+	stores.settingsStore.writeSettings({ version: 1, graph: { enabled: false }, models: { strong: { model: { provider, id } } } });
+}
+writeStrong(model.id);
 function image(width = 8, height = 4): ImageContent {
 	const canvas = createCanvas(width, height);
 	const ctx = canvas.getContext("2d"); ctx.fillStyle = "#11bb66"; ctx.fillRect(0, 0, width, height);
@@ -134,7 +140,7 @@ test("new turn admission uses the actual Strong conversation engine for prober, 
 
 test("text-only effective model refuses fresh images without persistence or agent construction", async () => {
 	const chat = stores.chatStore.createChat("Synthetic unsupported model");
-	stores.chatStore.saveSettings(chat.id, { model: { provider, id: "text" } });
+	writeStrong("text");
 	const response = await handleChatInput(chat.id, { type: "text", text: "", images: [image()] }, () => { throw new Error("must not construct"); });
 	assert.equal(response.status, 400); assert.match(await response.text(), /does not support images/);
 	assert.equal(stores.chatStore.getChat(chat.id)!.messages.length, 0);
@@ -142,6 +148,7 @@ test("text-only effective model refuses fresh images without persistence or agen
 });
 
 test("save-only parallel answers normalize all channels before persistence without starting a model", async () => {
+	writeStrong(model.id);
 	const chat = stores.chatStore.createChat("Synthetic sibling questions");
 	stores.chatStore.saveMessages(chat.id, [builtinPose("pose", true)]);
 	const response = await handleChatInput(chat.id, answerInput(), () => { throw new Error("save-only must not construct"); });
@@ -158,9 +165,10 @@ test("save-only parallel answers normalize all channels before persistence witho
 
 for (const change of ["model", "resize", "catalog-removal", "occurrence"] as const) test(`async ${change} change refuses before save-only acceptance with a non-busy stale response`, async () => {
 	const chat = stores.chatStore.createChat(`Synthetic stale ${change}`);
+	writeStrong(model.id);
 	stores.chatStore.saveMessages(chat.id, [builtinPose("pose", true)]);
 	const response = await duringProcessing(() => {
-		if (change === "model") stores.chatStore.saveSettings(chat.id, { model: { provider, id: "text" } });
+		if (change === "model") writeStrong("text");
 		if (change === "resize") { model.inputLimits.images.resize.maxWidth = 1; registerModels(); }
 		if (change === "catalog-removal") piModels().deleteProvider(provider);
 		if (change === "occurrence") stores.chatStore.saveMessages(chat.id, [builtinPose("replacement", true)]);
@@ -173,13 +181,15 @@ for (const change of ["model", "resize", "catalog-removal", "occurrence"] as con
 
 test("async model changes refuse new-turn admission before its claim or write", async () => {
 	const chat = stores.chatStore.createChat("Synthetic stale new turn");
-	const response = await duringProcessing(() => stores.chatStore.saveSettings(chat.id, { model: { provider, id: "text" } }), () => handleChatInput(chat.id, { type: "text", text: "", images: [image()] }, () => { throw new Error("must not construct stale run"); }));
+	writeStrong(model.id);
+	const response = await duringProcessing(() => writeStrong("text"), () => handleChatInput(chat.id, { type: "text", text: "", images: [image()] }, () => { throw new Error("must not construct stale run"); }));
 	assert.equal(response.status, 412);
 	assert.equal(stores.chatStore.getChat(chat.id)!.messages.length, 0);
 	assert.equal(isTurnRunning(chat.id), false);
 });
 
 test("practice thinking checks the original active problem after image processing, not only its reused call ID", async () => {
+	writeStrong(model.id);
 	const chat = stores.chatStore.createChat("Synthetic stale problem", "practice");
 	const pose = { ...fauxAssistantMessage([fauxToolCall("problem", { statement: "Synthetic problem" }, { id: "call" })], { stopReason: "toolUse" }), id: "pose" } as LhMessage;
 	const ack = { id: "ack", role: "toolResult", toolCallId: "call", toolName: "problem", content: [{ type: "text", text: "Problem posed" }], isError: false, timestamp: 1 } as LhMessage;

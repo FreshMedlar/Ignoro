@@ -7,12 +7,16 @@ import { setTimeout as delay } from "node:timers/promises";
 import { createFauxCore, fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
 import { Agent, type AgentMessage } from "@earendil-works/pi-agent-core";
 import { AssistantMessageEventStream } from "@earendil-works/pi-ai/utils/event-stream";
-import { piModels } from "../src/agent/models.ts";
 import { hasProbeDone, toLlmMessages } from "../src/core/native-messages.ts";
 import { buildSubagentSteer, type SteerMessage } from "../src/core/contracts.ts";
 import { NATIVE_SUBSCRIPTIONS } from "../src/core/contracts/subscriptions.ts";
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), "lh-subscription-background-"));
 process.env.LH_DATA_DIR = path.join(directory, "data"); process.env.LH_AUTH_FILE = path.join(directory, "auth.json"); fs.writeFileSync(process.env.LH_AUTH_FILE, "{}");
+// Runtime imports follow isolation (the cache-retention idiom): a static
+// models.ts import hoisted config.ts above the LH_DATA_DIR seam, so the
+// settings record the strong slot needs landed in the repo's data/ — one
+// file shared between concurrently running test processes.
+const { piModels } = await import("../src/agent/models.ts");
 const { stores } = await import("../src/server/stores.ts");
 const { beginTurn, endTurn } = await import("../src/server/turn-liveness.ts");
 const { deliverJobResult, discardChatDeliveries, listJobs, registerLiveAgent, unregisterLiveAgent, setTurnRunner, settleSteers, steerLiveChat, automaticFollowUpAllowed } = await import("../src/server/jobs.ts");
@@ -44,6 +48,10 @@ for (const p of NATIVE_SUBSCRIPTIONS) for (const revokeAfterQueue of [false, tru
 	connection(p.providerId, revokeAfterQueue);
 	const chat = stores.chatStore.createChat("Fixture mixed queue"); const model = { ...piModels().getModels(p.providerId)[0]!, provider: p.logicalId };
 	stores.chatStore.saveSettings(chat.id, { model: { provider: p.logicalId, id: model.id } });
+	// Standard mode (owner 2026-12-10): the wake pipeline's consent gate
+	// resolves the conversation from the strong slot — the chat pin is
+	// creation-time artifact data that never runs.
+	stores.settingsStore.writeSettings({ version: 1, models: { strong: { model: { provider: p.logicalId, id: model.id } } } });
 	const job = stores.jobStore.createJob({ kind: "research", chatId: chat.id, toolCallId: "fixture-job-call" }); const result = { brief: "Fixture helper result", sources: [] };
 	stores.jobStore.updateJob(job.id, { status: "done", result, delivery: { kind: "result", status: "pending" } }); const steer = buildSubagentSteer(job, result); const contexts: string[] = [];
 	const agent = new Agent({ initialState: { model, messages: [{ id: "fixture-initial", role: "user", content: "Initial learner input", timestamp: 1 } as AgentMessage] }, convertToLlm: toLlmMessages, streamFn: () => {
@@ -70,6 +78,9 @@ for (const restarted of [false, true]) test(`a concluded probe keeps its ${resta
 	const chat = stores.chatStore.createChat("Probe handoff with background off");
 	const modelId = piModels().getModels(p.providerId)[0]!.id;
 	stores.chatStore.saveSettings(chat.id, { model: { provider: p.logicalId, id: modelId } });
+	// Standard mode (owner 2026-12-10): the consent gate resolves the
+	// conversation from the strong slot — the chat pin never runs.
+	stores.settingsStore.writeSettings({ version: 1, models: { strong: { model: { provider: p.logicalId, id: modelId } } } });
 	const faux = createFauxCore({ provider: p.logicalId, models: [{ id: modelId }] });
 	faux.setResponses([
 		fauxAssistantMessage([fauxToolCall("probe_done", {

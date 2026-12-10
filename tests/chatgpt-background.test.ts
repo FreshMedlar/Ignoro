@@ -5,13 +5,17 @@ import os from "node:os";
 import path from "node:path";
 import { Agent, type AgentMessage } from "@earendil-works/pi-agent-core";
 import { AssistantMessageEventStream } from "@earendil-works/pi-ai/utils/event-stream";
-import { piModels } from "../src/agent/models.ts";
 import { toLlmMessages } from "../src/core/native-messages.ts";
 import { buildSubagentSteer } from "../src/core/contracts.ts";
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lh-chatgpt-background-"));
 process.env.LH_DATA_DIR = path.join(dir, "data");
 process.env.LH_AUTH_FILE = path.join(dir, "scratch-auth.json");
 fs.writeFileSync(process.env.LH_AUTH_FILE, "{}");
+// Runtime imports follow isolation (the cache-retention idiom): a static
+// models.ts import hoisted config.ts above the LH_DATA_DIR seam, so the
+// settings record the strong slot needs landed in the repo's data/ — one
+// file shared between concurrently running test processes.
+const { piModels } = await import("../src/agent/models.ts");
 const { stores } = await import("../src/server/stores.ts");
 const { beginTurn, endTurn } = await import("../src/server/turn-liveness.ts");
 const { deliverJobResult, registerLiveAgent, unregisterLiveAgent, setTurnRunner, settleSteers, steerLiveChat } = await import("../src/server/jobs.ts");
@@ -41,6 +45,10 @@ for (const revokedAfterQueue of [false, true]) {
 		connection(revokedAfterQueue);
 		const chat = stores.chatStore.createChat("Scratch mixed queue");
 		stores.chatStore.saveSettings(chat.id, { model: { provider: "chatgpt", id: "gpt-5" } });
+		// Standard mode (owner 2026-12-10): the wake pipeline's consent gate
+		// resolves the conversation from the strong slot — the chat pin is
+		// creation-time artifact data that never runs.
+		stores.settingsStore.writeSettings({ version: 1, models: { strong: { model: { provider: "chatgpt", id: "gpt-5" } } } });
 		const job = stores.jobStore.createJob({ kind: "research", chatId: chat.id, toolCallId: "scratch-job-call" });
 		const result = { brief: "Scratch completed job result", sources: [] };
 		stores.jobStore.updateJob(job.id, { status: "done", result, delivery: { kind: "result", status: "pending" } });

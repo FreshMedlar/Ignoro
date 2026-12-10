@@ -21,6 +21,7 @@ const { createTeacherAgent } = await import("../src/agent/teacher-agent.ts");
 const { handleChatRequest } = await import("../src/server/chat-handler.ts");
 const { runningTurn } = await import("../src/server/turn-runs.ts");
 const { chatStore } = await import("../src/store/chats.ts");
+const { readSettings, writeSettings } = await import("../src/store/settings.ts");
 const { SessionModel } = await import("../components/session-core.ts");
 const { pendingQuestionOf, danglingQuestionOf, hasUnresolvedQuestion, malformedQuestionsOf, newUserMessage, newAnswerResult, needsContinuation, nativeInputCause } = await import("../src/core/native-messages.ts");
 const { findPendingToolCall } = await import("../src/core/pending.ts");
@@ -45,7 +46,9 @@ function scripted(steps: FauxResponseStep[]) {
 const replacement = () => fauxAssistantMessage([fauxToolCall("quiz", valid, { id: "replacement" })], { stopReason: "toolUse" });
 function configured(messages: LhMessage[] = []) {
 	const chat = chatStore.createChat("Offline malformed question");
-	chatStore.saveSettings(chat.id, { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } });
+	// Standard mode (owner 2026-12-10): the conversation model is the settings
+	// record's strong slot — a per-chat pin never runs — so configure the slot.
+	writeSettings({ ...readSettings(), models: { strong: { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } } } });
 	chatStore.saveTree(chat.id, { nodes: [{ id: "fixture", title: "Fixture" }], edges: [], version: 1 });
 	chatStore.saveMessages(chat.id, messages);
 	return chat.id;

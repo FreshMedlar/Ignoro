@@ -98,7 +98,6 @@ for (const practice of [false, true]) test(`${practice ? "plugin practice submis
 		piModels().setProvider(createProvider({ id: model.provider, models: [model], auth: { apiKey: { name: "offline", resolve: async () => ({ auth: {} }) } },
 			api: { stream: (m, context, opts) => { contexts.push(structuredClone(context)); return modelFaux.streamSimple(m, context, opts); }, streamSimple: (m, context, opts) => { contexts.push(structuredClone(context)); return modelFaux.streamSimple(m, context, opts); } } }));
 		writeSettings({ graph: { enabled: false }, compaction: { thresholdTokens: 80000 }, models: { strong: { model: { provider: model.provider, id: model.id } } } });
-		chatStore.saveSettings(chat.id, { model: { provider: model.provider, id: model.id } });
 		environmentVariables.NODE_ENV = "production"; // exercise the real gate, not its test-mode fast path
 		const response = await handleChatInput(chat.id, input, opts => practice ? createPracticeAgent({ chatId: chat.id, chatStore }, opts) : createProberAgent({ chatId: chat.id } as never, opts));
 		assert.equal(response.status, 200, await response.clone().text());

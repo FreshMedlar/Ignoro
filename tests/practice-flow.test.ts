@@ -13,6 +13,7 @@
 
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 import { after, describe, it } from "node:test";
 import {
@@ -26,18 +27,29 @@ import {
 	type TranscriptContext,
 } from "@earendil-works/pi-ai";
 import type { PiEngine } from "../src/agent/models.ts";
-import { createPracticeAgent } from "../src/agent/teacher-agent.ts";
-import { handleChatRequest } from "../src/server/chat-handler.ts";
-import { runningTurn } from "../src/server/turn-runs.ts";
-import { chatStore } from "../src/store/chats.ts";
-import { activeProblemOf, needsContinuation } from "../src/core/index.ts";
-import { PATHS } from "../config.ts";
-import { CONCLUDE_ACK_TEXT } from "../src/core/contracts/chat.ts";
 import type { LhMessage } from "../src/core/native-messages.ts";
 import type { ToolResultMessage } from "@earendil-works/pi-ai";
 
-// The BYOK key-presence gate reads env-first (chat-flow.test.ts's idiom).
-process.env.OPENROUTER_API_KEY ??= "test-key-presence-gate";
+// ── the seam, BEFORE any config-loading import (the chat-birth-stamp
+// discipline). Standard mode (owner 2026-12-10): a conversation runs the
+// settings record's strong slot, so the practice fixture WRITES the record —
+// and every settings-writing test owns its data dir (the settings-store
+// one-fs-owner policy): isolated LH_DATA_DIR + auth, nothing shared with the
+// runner's real data. The BYOK key-presence gate reads env-first truth, so
+// the strong slot's openrouter key must be present like any real setup. ──
+const directory = fs.mkdtempSync(path.join(os.tmpdir(), "lh-practice-flow-"));
+const originalEnv = process.env;
+process.env = { PATH: originalEnv.PATH, HOME: directory, NODE_ENV: "test", NODE_TEST_CONTEXT: originalEnv.NODE_TEST_CONTEXT, LH_DATA_DIR: directory, LH_AUTH_FILE: path.join(directory, "auth.json"), OPENROUTER_API_KEY: "test-key-presence-gate" };
+fs.writeFileSync(process.env.LH_AUTH_FILE!, "{}");
+
+const { createPracticeAgent } = await import("../src/agent/teacher-agent.ts");
+const { handleChatRequest } = await import("../src/server/chat-handler.ts");
+const { runningTurn } = await import("../src/server/turn-runs.ts");
+const { chatStore } = await import("../src/store/chats.ts");
+const { readSettings, writeSettings } = await import("../src/store/settings.ts");
+const { activeProblemOf, needsContinuation } = await import("../src/core/index.ts");
+const { PATHS } = await import("../config.ts");
+const { CONCLUDE_ACK_TEXT } = await import("../src/core/contracts/chat.ts");
 
 /** A valid problem pose — the slim schema: statement, mode, target,
  *  modelSolution (the commitment, which is also the reveal). */
@@ -66,11 +78,18 @@ after(() => {
 			/* already gone */
 		}
 	}
+	process.env = originalEnv;
+	fs.rmSync(directory, { recursive: true, force: true });
 });
 
 function createPracticeChat(title: string) {
 	const chat = chatStore.createChat(title, "practice");
-	chatStore.saveSettings(chat.id, { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } });
+	// Standard mode (owner 2026-12-10): the conversation model is the
+	// settings record's strong slot — the per-chat pin this fixture used to
+	// write never runs, so the slot carries the scripted turn's model
+	// (merged over the record, never replacing its other sections).
+	const record = readSettings() ?? { version: 1 };
+	writeSettings({ ...record, models: { ...record.models, strong: { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } } } });
 	createdChats.push(chat.id);
 	return chat;
 }

@@ -53,7 +53,10 @@ function fixture() {
 	} };
 	const service = createSideChatService({ chatStore, engineFor: async () => engine, instructions: () => "Toolless clarification helper" });
 	const chat = chatStore.createChat("Append-only side conversation");
-	chatStore.saveSettings(chat.id, { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } });
+	// Standard mode (owner 2026-12-10): the conversation model is the settings
+	// record's strong slot — a per-chat pin never runs — so configure the slot,
+	// merged with whatever record sections the calling test already wrote.
+	writeSettings({ ...readSettings(), models: { strong: { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } } } });
 	const explanation: LhMessage = { ...fauxAssistantMessage("Explanation about continuity."), id: "explanation" };
 	const question: LhMessage = { ...fauxAssistantMessage([fauxToolCall("quiz", args, { id: "check" })], { stopReason: "toolUse" }), id: "question" };
 	chatStore.saveMessages(chat.id, [newUserMessage("Teach me"), explanation, question]);
@@ -109,7 +112,7 @@ describe("reasoning option × side-request composition", () => {
 			const requestModel = piModels().getModel(spec.provider, spec.id)!;
 			assert.ok(requestModel);
 			if (identity !== "openrouter") assert.equal(requestModel.api, "openai-responses");
-			chatStore.saveSettings(f.chatId, { model: spec });
+			writeSettings({ ...readSettings(), models: { strong: { model: spec } } });
 			const window = catalogContextLimits().get(`${spec.provider}:${spec.id}`)!;
 			const budget = window - Math.min(16_384, requestModel.maxTokens);
 			const floor = Math.floor(Math.min(requestModel.maxTokens, budget / 2));
@@ -216,7 +219,7 @@ describe("reasoning option × side-request composition", () => {
 				const failure = stopped.messages.at(-1)!; assert.equal(failure.role, "assistant");
 				if (failure.role === "assistant") assert.equal(failure.errorMessage, SIDE_CONTEXT_BUDGET_ERROR);
 				const larger = piModels().getModels("openai").filter((model) => model.contextWindow > window * 1.5).sort((a, b) => b.contextWindow - a.contextWindow)[0]!;
-				assert.ok(larger); chatStore.saveSettings(f.chatId, { model: { provider: "openai", id: larger.id } });
+				assert.ok(larger); writeSettings({ ...readSettings(), models: { strong: { model: { provider: "openai", id: larger.id } } } });
 				const retried = await mainInput(f.chatId, { type: "retry" }, f.service);
 				assert.equal(retried.contexts.length, 1); assertRawWire(retried.contexts[0]!);
 				assert.equal(reads, internal ? 1 : 0, "Retry never replays completed tools");
@@ -548,7 +551,7 @@ describe("append-only main-request delivery", () => {
 		const rawCount = sideConversationEntries(stopped).length;
 		const larger = [...catalogContextLimits()].filter(([key]) => key.startsWith("openrouter:")).sort((a, b) => b[1] - a[1])[0]!;
 		assert.ok(larger[1] > (catalogContextLimits().get("openrouter:z-ai/glm-5.3-flash") ?? 150_000) * 1.5);
-		chatStore.saveSettings(f.chatId, { model: { provider: "openrouter", id: larger[0].slice("openrouter:".length) } });
+		writeSettings({ ...readSettings(), models: { strong: { model: { provider: "openrouter", id: larger[0].slice("openrouter:".length) } } } });
 		const retried = await mainInput(f.chatId, { type: "retry" }, f.service);
 		assert.equal(retried.contexts.length, 1); assert.equal(reads, 1, "completed tool is not replayed");
 		const saved = chatStore.getChat(f.chatId)!;
@@ -561,7 +564,7 @@ describe("append-only main-request delivery", () => {
 		const f = fixture();
 		const selected = [...catalogContextLimits()].filter(([key, window]) => key.startsWith("openrouter:") && window >= 128_000)
 			.sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]))[0]!;
-		chatStore.saveSettings(f.chatId, { model: { provider: "openrouter", id: selected[0].slice("openrouter:".length) } });
+		writeSettings({ ...readSettings(), models: { strong: { model: { provider: "openrouter", id: selected[0].slice("openrouter:".length) } } } });
 		const brief: SideChatThread = { id: "side_brief", anchor: f.anchor, open: true, createdAt: at, messages: [
 			{ id: "brief_q", role: "user", text: "ALREADY SHARED QUESTION", at }, { id: "brief_a", role: "assistant", text: "ALREADY SHARED REPLY", at },
 		] };
@@ -620,7 +623,7 @@ describe("append-only main-request delivery", () => {
 		if (phase === "internal") assert.match(JSON.stringify(contexts[0]), /ALREADY SHARED REPLY/);
 		const larger = [...catalogContextLimits()].filter(([key]) => key.startsWith("openrouter:")).sort((a, b) => b[1] - a[1])[0]!;
 		assert.ok(larger[1] > selected[1] * 1.5);
-		chatStore.saveSettings(f.chatId, { model: { provider: "openrouter", id: larger[0].slice("openrouter:".length) } });
+		writeSettings({ ...readSettings(), models: { strong: { model: { provider: "openrouter", id: larger[0].slice("openrouter:".length) } } } });
 		const retried = await mainInput(f.chatId, { type: "retry" }, f.service);
 		assert.equal(retried.contexts.length, 1); assert.equal(reads, phase === "first" ? 0 : 1, "no completed tool replay");
 		const saved = chatStore.getChat(f.chatId)!;

@@ -34,6 +34,7 @@ const { clearTurnFailure, rememberTurnFailure, runningTurn, turnFailure } = awai
 const { isTurnRunning } = await import("../src/server/turn-liveness.ts");
 const { chatStore } = await import("../src/store/chats.ts");
 const { jobStore } = await import("../src/store/jobs.ts");
+const { readSettings, writeSettings } = await import("../src/store/settings.ts");
 const { subscribe } = await import("../src/core/events.ts");
 const { buildAnswer, normalizeOptions, resolveCorrect } = await import("../src/core/question-core.ts");
 const { ChatInputError, endsInFailedTurn, failedResponseAtEnd, inputAppends, parseChatInput, retryDrops } = await import("../src/core/input-events.ts");
@@ -95,7 +96,9 @@ async function turn(engine: PiEngine, chatId: string, input: unknown, buildAgent
 
 function createConfiguredChat(title: string, kind?: "practice") {
 	const chat = chatStore.createChat(title, kind);
-	chatStore.saveSettings(chat.id, { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } });
+	// Standard mode (owner 2026-12-10): the conversation model is the settings
+	// record's strong slot — a per-chat pin never runs — so configure the slot.
+	writeSettings({ ...readSettings(), models: { strong: { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } } } });
 	chatStore.saveTree(chat.id, { nodes: [{ id: "planet-order", title: "Planet order" }], edges: [], version: 1 });
 	return chat;
 }
@@ -434,7 +437,10 @@ describe("retained generations and Pi's native provider filtering", () => {
 describe("Retry refusal and revalidation", () => {
 	it("rejects an invalid Retry before provider gates, turn claims or writes", async () => {
 		const chat = chatStore.createChat("Test: retry refused before subscription refresh");
-		chatStore.saveSettings(chat.id, { model: { provider: "chatgpt", id: "not-a-fixture-model" } });
+		// The unavailable subscription model now lives in the strong slot
+		// (standard mode never runs a chat pin) — the refusal-order proof is
+		// unchanged: an invalid Retry must beat the provider/model gates.
+		writeSettings({ ...readSettings(), models: { strong: { model: { provider: "chatgpt", id: "not-a-fixture-model" } } } });
 		const before = chatStore.getChat(chat.id)!;
 		rememberTurnFailure(chat.id, "Existing settlement notice");
 		const events: string[] = [];

@@ -15,6 +15,7 @@
 
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 import { after, describe, it } from "node:test";
 import {
@@ -25,36 +26,54 @@ import {
 	fauxToolCall,
 	type FauxResponseStep,
 } from "@earendil-works/pi-ai";
-import { createTeacherAgent } from "../src/agent/teacher-agent.ts";
-import { createTeacherTools } from "../src/agent/tools.ts";
-import { handleChatInput, handleChatRequest } from "../src/server/chat-handler.ts";
-import { effectiveSettings } from "../src/server/stores.ts";
-import { isTurnRunning } from "../src/server/turn-liveness.ts";
-import { deliverJobResult, registerLiveAgent, setTurnRunner, steerLiveChat, unregisterLiveAgent } from "../src/server/jobs.ts";
-import { SessionModel } from "../components/session-core.ts";
-import { buildSubagentSteer } from "../src/core/contracts.ts";
-import { abortTurn, runningTurn, settledTurnResponse } from "../src/server/turn-runs.ts";
-import { chatStore } from "../src/store/chats.ts";
-import { jobStore } from "../src/store/jobs.ts";
-import { buildAnswer, dismissedAnswer, normalizeOptions, resolveCorrect, type QuestionData } from "../src/core/question-core.ts";
-import { danglingQuestionOf, endsInDismissal, needsContinuation, newAnswerResult, newUserMessage } from "../src/core/native-messages.ts";
-import { projectView } from "../src/core/view.ts";
 import type { PiEngine } from "../src/agent/models.ts";
 import type { LhMessage } from "../src/core/native-messages.ts";
+import type { QuestionData } from "../src/core/question-core.ts";
+
+// ── the seam, BEFORE any config-loading import (the chat-birth-stamp
+// discipline). Standard mode (owner 2026-12-10): a conversation runs the
+// settings record's strong slot, so this file's fixtures WRITE the record —
+// and every settings-writing test owns its data dir (the settings-store
+// one-fs-owner policy): isolated LH_DATA_DIR + auth, nothing shared with the
+// runner's real data. The key-presence turn gate (provider-key interlude,
+// 2026-09-25) reads env-first truth, so the strong slot's openrouter key must
+// be present like any real setup. ──
+const directory = fs.mkdtempSync(path.join(os.tmpdir(), "lh-chat-flow-"));
+const originalEnv = process.env;
+process.env = {
+	PATH: originalEnv.PATH,
+	HOME: directory,
+	NODE_ENV: "test",
+	NODE_TEST_CONTEXT: originalEnv.NODE_TEST_CONTEXT,
+	LH_DATA_DIR: directory,
+	LH_AUTH_FILE: path.join(directory, "auth.json"),
+	OPENROUTER_API_KEY: "test-key-presence-gate",
+};
+fs.writeFileSync(process.env.LH_AUTH_FILE!, "{}");
+
+const { createTeacherAgent } = await import("../src/agent/teacher-agent.ts");
+const { createTeacherTools } = await import("../src/agent/tools.ts");
+const { handleChatInput, handleChatRequest } = await import("../src/server/chat-handler.ts");
+const { effectiveSettings } = await import("../src/server/stores.ts");
+const { isTurnRunning } = await import("../src/server/turn-liveness.ts");
+const { deliverJobResult, registerLiveAgent, setTurnRunner, steerLiveChat, unregisterLiveAgent } = await import("../src/server/jobs.ts");
+const { SessionModel } = await import("../components/session-core.ts");
+const { buildSubagentSteer } = await import("../src/core/contracts.ts");
+const { abortTurn, runningTurn, settledTurnResponse } = await import("../src/server/turn-runs.ts");
+const { chatStore } = await import("../src/store/chats.ts");
+const { jobStore } = await import("../src/store/jobs.ts");
+const { buildAnswer, dismissedAnswer, normalizeOptions, resolveCorrect } = await import("../src/core/question-core.ts");
+const { danglingQuestionOf, endsInDismissal, needsContinuation, newAnswerResult, newUserMessage } = await import("../src/core/native-messages.ts");
+const { projectView } = await import("../src/core/view.ts");
+const { readSettings, writeSettings } = await import("../src/store/settings.ts");
+const { PATHS, SETTINGS_FILE } = await import("../config.ts");
 
 // Route-level pin (the chat-birth-stamp pattern): the dismiss route's
-// handler, driven directly. Env is the runner's (the same the static
-// store imports already resolved under).
+// handler, driven directly under the isolated seam above.
 const dismissRoute = await import("../app/api/chats/[id]/dismiss/route.ts");
 const steerRoute = await import("../app/api/chats/[id]/steer/route.ts");
 const streamRoute = await import("../app/api/chats/[id]/stream/route.ts");
 const recordRoute = await import("../app/api/chats/[id]/route.ts");
-import { PATHS } from "../config.ts";
-
-// The key-presence turn gate (provider-key interlude, 2026-09-25): scripted
-// turns pin openrouter per chat — the gate reads env-first truth, so the
-// key must be present in the test process like any real setup.
-process.env.OPENROUTER_API_KEY ??= "test-key-presence-gate";
 
 const QUIZ_INPUT = {
 	question: "Which planet is closest to the sun?",
@@ -241,13 +260,24 @@ function dismissPost(chatId: string, toolCallId: string, kind: "quiz" | "ask" | 
 	);
 }
 
+/** The conversation-model fixture (standard mode, owner 2026-12-10): a
+ *  conversation runs the settings record's strong slot, so the fixture
+ *  configures the slot — extending the record (merged, never clobbering its
+ *  other sections) instead of writing the per-chat pin, which is
+ *  creation-time data that never runs. */
+function configureStrongModel(model: { provider: string; id: string }) {
+	const record = readSettings() ?? { version: 1 };
+	writeSettings({ ...record, models: { ...record.models, strong: { model } } });
+}
+
 /** BYOK turn gate (owner, 2026-09-22): no factory floor — a chat needs a
- *  conversation model before any turn streams. The scripted tests give
- *  each chat a per-chat pin exactly like the setup flow does in
- *  production (the injected faux engine still runs the loop). */
+ *  conversation model before any turn streams. Standard mode (owner
+ *  2026-12-10): that model is the record's strong slot, so the fixture
+ *  configures the slot exactly like a configured setup does (the injected
+ *  faux engine still runs the loop). */
 function createConfiguredChat(title: string) {
+	configureStrongModel({ provider: "openrouter", id: "z-ai/glm-5.3-flash" });
 	const chat = chatStore.createChat(title);
-	chatStore.saveSettings(chat.id, { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } });
 	// nodeId is required on teach quizzes (owner ruling 2026-09-26) — the
 	// scripted lessons quiz against this seeded tree.
 	chatStore.saveTree(chat.id, {
@@ -272,6 +302,8 @@ after(() => {
 			/* already gone */
 		}
 	}
+	process.env = originalEnv;
+	fs.rmSync(directory, { recursive: true, force: true });
 });
 
 describe("teacher chat flow (scripted model)", () => {
@@ -1031,10 +1063,13 @@ describe("the BYOK turn gate (no factory floor — owner, 2026-09-22)", () => {
 		const chat = chatStore.createChat("Test: unconfigured chat");
 		createdChats.push(chat.id);
 
-		// The record's strong slot belongs to settings-store.test.ts (the
-		// one-fs-owner policy) — READ the resolved truth, never write it.
-		// Refusal holds when the chain is empty; a record-carried strong
+		// The file's fixtures above configure the record's strong slot (this
+		// file's own isolated record — the settings-store one-fs-owner
+		// policy); this gate test needs the chain honestly EMPTY, so it
+		// clears the record first and then READS the resolved truth:
+		// refusal holds when the chain is empty; a record-carried strong
 		// slot legitimately opens the gate (the chain is honest both ways).
+		fs.rmSync(SETTINGS_FILE, { force: true });
 		const expectRefusal = effectiveSettings().models.strong === null;
 
 		const res = await handleChatRequest(post(chat.id, { type: "text", text: "teach me the solar system" }), agentFactory(scriptedTeacher(defaultLesson).engine));
@@ -1058,12 +1093,26 @@ describe("the BYOK turn gate (no factory floor — owner, 2026-09-22)", () => {
 		}
 	});
 
-	it("a per-chat model alone opens the gate (the setup flow's exact write)", async () => {
-		const chat = createConfiguredChat("Test: per-chat pin only");
+	it("a per-chat model alone no longer opens the gate in standard mode (the setup flow's exact write)", async () => {
+		const chat = chatStore.createChat("Test: per-chat pin only");
 		createdChats.push(chat.id);
+		// The setup flow's exact write: a chat born with a model pin.
+		chatStore.saveSettings(chat.id, { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } });
+		// Standard mode (owner 2026-12-10): the pin is creation-time data
+		// that never runs — only the record's strong slot satisfies the
+		// chain, and with none configured the turn refuses exactly like an
+		// unconfigured boot.
+		fs.rmSync(SETTINGS_FILE, { force: true });
 		const res = await handleChatRequest(post(chat.id, { type: "text", text: "teach me the solar system" }), agentFactory(scriptedTeacher(defaultLesson).engine));
-		assert.equal(res.status, 200, "chat.settings.model satisfies the chain without any record slot");
-		await drainRunning(chat.id);
+		assert.equal(res.status, 503, "chat.settings.model no longer satisfies the chain without any record slot");
+		const body = (await res.json()) as { error: string; code: string; missing: string[] };
+		assert.equal(body.code, "models_not_configured");
+		assert.deepEqual(body.missing, ["strong"]);
+		assert.match(body.error, /No model configured/);
+		assert.equal(isTurnRunning(chat.id), false, "the refusal never registers a live turn");
+		const saved = chatStore.getChat(chat.id)!;
+		assert.equal(saved.messages.length, 0, "no write-ahead persist before the gate");
+		assert.deepEqual(saved.settings?.model, { provider: "openrouter", id: "z-ai/glm-5.3-flash" }, "the pin survives as data that never ran");
 	});
 });
 
@@ -1079,10 +1128,11 @@ describe("the key-presence turn gate (provider-key interlude, 2026-09-25)", () =
 		const saved = process.env.TOGETHER_API_KEY;
 		delete process.env.TOGETHER_API_KEY;
 		try {
-			// The chat's own model override pins the provider — the same
-			// chain the strong slot rides. The gate fires BEFORE the engine
-			// build, so the fake model id never hits the catalog.
-			chatStore.saveSettings(chat.id, { model: { provider: "together", id: "no-such-model" } });
+			// The record's strong slot pins the provider (standard mode,
+			// owner 2026-12-10 — the conversation chain, the tier the gate
+			// guards). The gate fires BEFORE the engine build, so the fake
+			// model id never hits the catalog.
+			configureStrongModel({ provider: "together", id: "no-such-model" });
 			const res = await handleChatRequest(post(chat.id, { type: "text", text: "teach me something" }), agentFactory(scriptedTeacher(defaultLesson).engine));
 
 			assert.equal(res.status, 503, "the key-presence gate refuses before beginTurn");
@@ -1106,7 +1156,7 @@ describe("the key-presence turn gate (provider-key interlude, 2026-09-25)", () =
 		try {
 			// A REAL catalog model: the engine build AFTER the gate must
 			// resolve — the injected agent replaces the loop, not the build.
-			chatStore.saveSettings(chat.id, { model: { provider: "openai", id: "gpt-4.1" } });
+			configureStrongModel({ provider: "openai", id: "gpt-4.1" });
 			const res = await handleChatRequest(post(chat.id, { type: "text", text: "teach me something" }), agentFactory(scriptedTeacher(defaultLesson).engine));
 
 			assert.equal(res.status, 200, "the env-shadowed key counts as present — the turn runs");

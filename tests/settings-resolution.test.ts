@@ -224,15 +224,18 @@ describe("the slot tier (BYOK, owner 2026-09-22)", () => {
 });
 
 describe("resolveConversationSpec (the turn gate's chain)", () => {
-	it("chat.model over the strong slot; null when both empty", () => {
+	it("standard mode: the strong slot (policy-overlaid) always governs, a chat pin never overrides", () => {
+		// STANDARD_USER_SETTINGS is true: the chat's stored model pin is
+		// creation-time artifact data and never runs (owner 2026-12-10).
 		assert.equal(resolveConversationSpec(undefined, null), null);
 		assert.deepEqual(
 			resolveConversationSpec(undefined, { provider: "zai", id: "s" }),
 			{ provider: "zai", id: "s", thinkingLevel: undefined },
 		);
+		assert.equal(resolveConversationSpec({ model: { provider: "groq", id: "c" } }, null), null);
 		assert.deepEqual(
-			resolveConversationSpec({ model: { provider: "groq", id: "c" } }, null),
-			{ provider: "groq", id: "c", thinkingLevel: undefined },
+			resolveConversationSpec({ model: { provider: "groq", id: "c" } }, { provider: "zai", id: "s" }),
+			{ provider: "zai", id: "s", thinkingLevel: undefined },
 		);
 	});
 
@@ -241,25 +244,23 @@ describe("resolveConversationSpec (the turn gate's chain)", () => {
 			resolveConversationSpec({ thinkingLevel: "high" }, { provider: "zai", id: "s", thinkingLevel: "low" }),
 			{ provider: "zai", id: "s", thinkingLevel: "high" },
 		);
-		// chat.model present, strong unset: level may still ride the chat alone
+		// standard mode ignores the chat pin: level may still ride alone
 		assert.deepEqual(
 			resolveConversationSpec({ model: { provider: "groq", id: "c" }, thinkingLevel: "max" }, null),
-			{ provider: "groq", id: "c", thinkingLevel: "max" },
+			null,
 		);
-		// nothing set anywhere: unset level, not a phantom one
-		assert.deepEqual(resolveConversationSpec({ model: { provider: "groq", id: "c" } }, null), {
-			provider: "groq",
-			id: "c",
-			thinkingLevel: undefined,
-		});
+		assert.deepEqual(
+			resolveConversationSpec({ model: { provider: "groq", id: "c" }, thinkingLevel: "max" }, { provider: "zai", id: "s" }),
+			{ provider: "zai", id: "s", thinkingLevel: "max" },
+		);
 	});
 });
 
 describe("resolveSideQuestionSpec", () => {
 	const strong = { model: { provider: "openrouter", id: "strong-1" }, thinkingLevel: "high" as const };
-	it("defaults to the chat's own model, then the strong slot", () => {
+	it("standard mode: the strong slot governs, a chat pin never overrides", () => {
 		assert.deepEqual(resolveSideQuestionSpec({ model: { provider: "anthropic", id: "chat-m" } }, { version: 1, models: { strong } } as UserSettings),
-			{ provider: "anthropic", id: "chat-m", thinkingLevel: "high" });
+			{ provider: "openrouter", id: "strong-1", thinkingLevel: "high" });
 		assert.deepEqual(resolveSideQuestionSpec(undefined, { version: 1, models: { strong } } as UserSettings),
 			{ provider: "openrouter", id: "strong-1", thinkingLevel: "high" });
 	});

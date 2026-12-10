@@ -18,6 +18,7 @@ fs.writeFileSync(path.join(dist, "manifest.json"), JSON.stringify({ apiVersion: 
 fs.writeFileSync(path.join(dist, "backend.cjs"), "exports.activate = ctx => ctx.handle('context', () => ctx);");
 const { getPluginHost } = await import("../src/server/plugins.ts"), { handleChatRequest } = await import("../src/server/chat-handler.ts");
 const { createPracticeAgent } = await import("../src/agent/teacher-agent.ts"), { chatStore } = await import("../src/store/chats.ts");
+const { writeSettings } = await import("../src/store/settings.ts");
 const { isTurnRunning } = await import("../src/server/turn-liveness.ts"), { runningTurn, abortTurn } = await import("../src/server/turn-runs.ts");
 const { activeProblemOf, modelSolutionForConclude, newUserMessage } = await import("../src/core/native-messages.ts");
 const host = await getPluginHost(); await host.setCommunityEnabled(true); await host.setEnabled("problem-fixture", true);
@@ -29,7 +30,9 @@ async function fixture(t: TestContext, processSubmission: (context: PluginProble
   const id = `code${++serial}`, toolName = `problem_${id}`;
   const off = ctx.registerProblemType({ id, label: "Code", contractVersion: 1, tool: { toolName, description: "Pose code" }, problemSchema: Type.Object({}), submissionSchema: Type.String({ minLength: 1 }), processSubmission }); t.after(off);
   const chat = chatStore.createChat("Isolated plugin problem", "practice");
-  chatStore.saveSettings(chat.id, { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } });
+  // Standard mode (owner 2026-12-10): the conversation runs the strong slot
+  // in the settings record; a per-chat model pin never runs.
+  writeSettings({ version: 1, models: { strong: { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } } } });
   const input = { statement: "Implement f", mode: "composition", modelSolution: "The committed solution", payload: {} };
   const occurrence = { messageId: `${id}-pose`, contentIndex: 0, toolCallId: `${id}-call`, toolName };
   const snapshot = { protocolVersion: 1, problemId: `${id}-problem`, pluginId: "problem-fixture", typeId: id, label: "Code", contractVersion: 1,

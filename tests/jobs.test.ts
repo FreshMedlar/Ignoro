@@ -29,28 +29,63 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { after, afterEach, before, describe, it } from "node:test";
 import { createFauxCore, fauxAssistantMessage, fauxText, fauxToolCall, type AssistantMessage, type FauxResponseStep } from "@earendil-works/pi-ai";
-import {
+import type {
+	DemoResult,
+	JobUsage,
+	PdfResult,
+	ResearchResult,
+	SubagentArtifactData,
+	SteerMessage,
+	VisualResult,
+} from "../src/core/contracts.ts";
+import type { TurnRunner } from "../src/server/jobs.ts";
+import type { ModelSlotName } from "../src/core/settings.ts";
+import type { PiEngine } from "../src/agent/models.ts";
+import type { SearchProvider } from "../src/core/search.ts";
+import type { LhMessage } from "../src/core/native-messages.ts";
+import type { SteerInput, TurnInput } from "../src/core/input-events.ts";
+
+// ── the seam, BEFORE any config-loading import (the chat-birth-stamp
+// discipline). Standard mode (owner 2026-12-10): a conversation runs the
+// settings record's strong slot, so this file's fixtures WRITE the record —
+// and every settings-writing test owns its data dir (the settings-store
+// one-fs-owner policy): isolated LH_DATA_DIR + auth, nothing shared with the
+// runner's real data. The keys are set INTO the live env object (not a
+// wholesale process.env replacement — the pdf-runner suite below relies on
+// os.homedir() following process.env.HOME, which only the real object
+// propagates), saved and restored in the after() hook. The key-presence
+// turn gate (provider-key interlude, 2026-09-25) reads env-first truth, so
+// the strong slot's openrouter key must be present like any real setup; the
+// proxy key stays deleted for the run so the model-policy overlay cannot
+// replace the written slots (server-steered models, owner 2026-12-09). ──
+const directory = fs.mkdtempSync(path.join(os.tmpdir(), "lh-jobs-"));
+const savedEnv: Record<string, string | undefined> = {
+	LH_DATA_DIR: process.env.LH_DATA_DIR,
+	LH_AUTH_FILE: process.env.LH_AUTH_FILE,
+	OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY,
+	IGNORO_API_KEY: process.env.IGNORO_API_KEY,
+};
+process.env.LH_DATA_DIR = directory;
+process.env.LH_AUTH_FILE = path.join(directory, "auth.json");
+process.env.OPENROUTER_API_KEY = "test-key-presence-gate";
+delete process.env.IGNORO_API_KEY;
+fs.writeFileSync(process.env.LH_AUTH_FILE, "{}");
+
+const {
 	accumulateJobUsage,
 	buildAbortSteer,
 	buildSubagentSteer,
 	isSubagentFailure,
 	steerDelivered,
-	type DemoResult,
-	type JobUsage,
-	type PdfResult,
-	type ResearchResult,
-	type SubagentArtifactData,
-	type SteerMessage,
-	type VisualResult,
 	buildProbeHandoffSteer,
-} from "../src/core/contracts.ts";
-import { composeInstructions, createTeacherAgent } from "../src/agent/teacher-agent.ts";
-import { createTeacherTools } from "../src/agent/tools.ts";
-import { webTools } from "../src/agent/tools/web.ts";
-import { safeFetchOverride } from "../src/agent/tools/safe-fetch.ts";
-import { handleChatRequest } from "../src/server/chat-handler.ts";
-import { runningTurn } from "../src/server/turn-runs.ts";
-import {
+} = await import("../src/core/contracts.ts");
+const { composeInstructions, createTeacherAgent } = await import("../src/agent/teacher-agent.ts");
+const { createTeacherTools } = await import("../src/agent/tools.ts");
+const { webTools } = await import("../src/agent/tools/web.ts");
+const { safeFetchOverride } = await import("../src/agent/tools/safe-fetch.ts");
+const { handleChatRequest } = await import("../src/server/chat-handler.ts");
+const { runningTurn } = await import("../src/server/turn-runs.ts");
+const {
 	abortJob,
 	deliverJobResult,
 	noteSteersDurable,
@@ -59,35 +94,26 @@ import {
 	recoverStaleJobs,
 	registerLiveAgent,
 	setJobRespawn,
-	setTurnRunner as setRawTurnRunner,
-	type TurnRunner,
+	setTurnRunner: setRawTurnRunner,
 	settleSteers,
 	steerLiveChat,
 	unregisterLiveAgent,
-} from "../src/server/jobs.ts";
-import { isJobLive, registerJobAbort, unregisterJobAbort } from "../src/agent/subagents/aborts.ts";
-import { beginTurn, endTurn, isTurnRunning } from "../src/server/turn-liveness.ts";
-import { persistTurn } from "../src/server/turn-service.ts";
-import { chatStore } from "../src/store/chats.ts";
-import { jobStore } from "../src/store/jobs.ts";
-import { createJobRunner, pdfModelOverride, researchModelOverride } from "../src/agent/subagents/runner.ts";
-import { providerKeyMissing, type ModelSlotName } from "../src/core/settings.ts";
-import type { PiEngine } from "../src/agent/models.ts";
-import type { SearchProvider } from "../src/core/search.ts";
-import { PATHS } from "../config.ts";
-import { projectView as projectNative } from "../src/core/view.ts";
-import { subscribe } from "../src/core/events.ts";
-import type { LhMessage } from "../src/core/native-messages.ts";
-import type { SteerInput, TurnInput } from "../src/core/input-events.ts";
+} = await import("../src/server/jobs.ts");
+const { isJobLive, registerJobAbort, unregisterJobAbort } = await import("../src/agent/subagents/aborts.ts");
+const { beginTurn, endTurn, isTurnRunning } = await import("../src/server/turn-liveness.ts");
+const { persistTurn } = await import("../src/server/turn-service.ts");
+const { chatStore } = await import("../src/store/chats.ts");
+const { jobStore } = await import("../src/store/jobs.ts");
+const { createJobRunner, pdfModelOverride, researchModelOverride } = await import("../src/agent/subagents/runner.ts");
+const { providerKeyMissing } = await import("../src/core/settings.ts");
+const { PATHS } = await import("../config.ts");
+const { projectView: projectNative } = await import("../src/core/view.ts");
+const { subscribe } = await import("../src/core/events.ts");
+const { readSettings, writeSettings } = await import("../src/store/settings.ts");
 
 const JOBS_DIR = path.join(PATHS.data, "jobs");
 
 const createdChats: string[] = [];
-
-// The key-presence turn gate (provider-key interlude, 2026-09-25): scripted
-// turns pin openrouter per chat — the gate reads env-first truth, so the
-// key must be present in the test process like any real setup.
-process.env.OPENROUTER_API_KEY ??= "test-key-presence-gate";
 const createdJobs: string[] = [];
 
 function trackChat(id: string) {
@@ -126,6 +152,16 @@ function nativeToolMessages(text: string, tool: string, toolCallId: string, inpu
 
 function trackJob(id: string) {
 	createdJobs.push(id);
+}
+
+/** The conversation-model fixture (standard mode, owner 2026-12-10): a
+ *  conversation runs the settings record's strong slot, so the fixture
+ *  configures the slot — extending the record (merged, never clobbering its
+ *  other sections) instead of writing the per-chat pin, which is
+ *  creation-time data that never runs. */
+function configureStrongModel(model: { provider: string; id: string }) {
+	const record = readSettings() ?? { version: 1 };
+	writeSettings({ ...record, models: { ...record.models, strong: { model } } });
 }
 
 /* THE HERMETICITY FENCE (owner round 7, 2026-10-05): the jobs seams are
@@ -173,6 +209,11 @@ after(() => {
 		}
 	}
 	researchModelOverride.current = undefined;
+	for (const [key, value] of Object.entries(savedEnv)) {
+		if (value === undefined) delete process.env[key];
+		else process.env[key] = value;
+	}
+	fs.rmSync(directory, { recursive: true, force: true });
 });
 
 /** A scripted pi engine (faux provider): the response queue replaces the
@@ -501,7 +542,9 @@ describe("dispatch (async protocol §2)", () => {
 	it("visual dispatch saves normalized job input without changing the tool call in history", async () => {
 		const chat = chatStore.createChat("Test: blank visual image dispatch");
 		trackChat(chat.id);
-		chatStore.saveSettings(chat.id, { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } });
+		// Standard mode (owner 2026-12-10): the conversation model is the
+		// settings record's strong slot — the per-chat pin never runs.
+		configureStrongModel({ provider: "openrouter", id: "z-ai/glm-5.3-flash" });
 		const args = { brief: "Draw a triangle.", image: "" };
 		const engine = fauxEngine([
 			fauxAssistantMessage([fauxToolCall("visual", args, { id: "call-visual" })], { stopReason: "toolUse" }),
@@ -530,8 +573,10 @@ describe("dispatch (async protocol §2)", () => {
 		const chat = chatStore.createChat("Test: research dispatch");
 		trackChat(chat.id);
 		// BYOK turn gate (owner, 2026-09-22): the scripted chat needs a
-		// conversation model — the per-chat pin, exactly like the setup flow.
-		chatStore.saveSettings(chat.id, { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } });
+		// conversation model — standard mode (owner 2026-12-10) runs the
+		// record's strong slot, so the fixture configures it (the
+		// per-chat pin never runs).
+		configureStrongModel({ provider: "openrouter", id: "z-ai/glm-5.3-flash" });
 
 		const delivery = fakeDeliver();
 		const search = stubSearch();
@@ -1783,10 +1828,11 @@ describe("stale-job recovery sweep (liveness-gated)", () => {
 		jobStore.updateJob(jobId, { updatedAt: new Date(Date.now() - 30 * 60_000).toISOString() });
 		registerJobAbort(jobId, new AbortController()); // a loop is executing
 		// JURISDICTIONAL (owner round 8, 2026-10-05): the sweep scans the
-		// SHARED jobs dir — under the full suite, OTHER FILES' processes
-		// legitimately leave running records this sweep may respawn. Only
-		// THIS test's job is this test's business: collect ids, assert ours
-		// never respawns (the counter form saw foreign respawns as failures).
+		// whole jobs dir of this file's ISOLATED data seam (previously the
+		// runner's shared one, where other files' processes could leave
+		// running records) — keep the id-scoped discipline: only THIS
+		// test's job is this test's business, so a foreign record can never
+		// read as this test's failure (the counter form's lesson).
 		const respawnedIds: string[] = [];
 		setJobRespawn((id) => {
 			respawnedIds.push(id);

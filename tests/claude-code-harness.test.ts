@@ -113,6 +113,11 @@ function createFakeRun(t: TestContext, scenarios: string[][]): FakeRun {
 function createClaudeCodeChat(t: TestContext): string {
 	const chat = chatStore.createChat("Claude Code: question answered later");
 	chatStore.saveSettings(chat.id, { model: { provider: "claude-code", id: "sonnet" } });
+	// Standard mode (owner 2026-12-10): the conversation resolves the strong
+	// slot — the chat pin above is creation-time artifact data that never
+	// runs. createFakeRun's restore hook still owns reverting this record.
+	const settings = readSettings();
+	writeSettings({ ...(settings ?? { version: 1 }), models: { ...settings?.models, strong: { model: { provider: "claude-code", id: "sonnet" } } } });
 	t.after(() => unlinkSync(join(PATHS.chats, `${chat.id}.json`)));
 
 	return chat.id;

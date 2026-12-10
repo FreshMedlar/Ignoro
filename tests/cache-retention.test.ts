@@ -77,7 +77,9 @@ test("retention belongs to the workload slot, independently of conversation and 
 		strong: { model, cacheRetention: "long" }, cheap: { model, cacheRetention: "short" }, vision: { model, cacheRetention: "none" },
 	}, agent: { models: { researcher: { model: { provider: "openai", id: "gpt-4o-mini" } } } } };
 	const chatModel = { provider: "openrouter", id: "openrouter/free" };
-	assert.equal(resolveConversationSpec({ model: chatModel }, resolveSettings(record).models.strong)?.provider, chatModel.provider);
+	// Standard mode (owner 2026-12-10): a chat pin never overrides the strong
+	// slot, so the conversation resolves the strong slot's model.
+	assert.equal(resolveConversationSpec({ model: chatModel }, resolveSettings(record).models.strong)?.provider, model.provider);
 	for (const [role, slot] of Object.entries(ROLE_SLOT)) {
 		const spec = resolveRoleSpec(role as keyof typeof ROLE_SLOT, record)!;
 		assert.equal(spec.provider, role === "researcher" ? "openai" : model.provider);
@@ -114,7 +116,7 @@ test("explicit native preferences win over environment; resetting to default res
 	delete process.env.PI_CACHE_RETENTION;
 });
 
-test("real conversation wiring inherits live Strong retention without changing the chat's own model", async () => {
+test("real conversation wiring inherits live Strong retention; standard mode runs the strong slot, the chat pin survives as data", async () => {
 	const id = "cache-chat-fixture";
 	const faux = createFauxCore({});
 	const entry = { ...faux.getModel(), provider: id, id: "chat-model" };
@@ -142,7 +144,10 @@ test("real conversation wiring inherits live Strong retention without changing t
 	assert.equal(response.status, 200, await response.clone().text());
 	const handle = runningTurn(chat.id);
 	if (handle) await new Response(handle.subscribe()).text();
-	assert.deepEqual(seen.map((call) => [call.model, call.options.cacheRetention]), [["chat-model", "long"], ["chat-model", "short"]]);
+	// Standard mode (owner 2026-12-10): the conversation runs the policy-
+	// overlaid strong slot, so retention follows it live; the chat's stored
+	// pin is untouched data that never runs.
+	assert.deepEqual(seen.map((call) => [call.model, call.options.cacheRetention]), [["strong-model", "long"], ["strong-model", "short"]]);
 	assert.deepEqual(chatStore.getChat(chat.id)?.settings?.model, { provider: id, id: "chat-model" });
 	piModels().deleteProvider(id);
 });

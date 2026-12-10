@@ -48,10 +48,12 @@ function answer() {
 describe("session CLI window × raw side delivery", () => {
 	for (const scenario of ["initial", "internal", "first-steer", "internal-steer", "first-steer-overflow", "internal-steer-overflow", "retry-local", "retry-real-error", "fresh-missing", "internal-fresh-missing", "wrong-model", "reserve-overflow"] as const) {
 		it(scenario, async () => {
-			writeSettings({ claudeCode: { enabled: true }, compaction: { thresholdTokens: 45_000 }, graph: { enabled: false } });
+			// Standard mode (owner 2026-12-10): the conversation model is the
+			// settings record's strong slot — a per-chat pin never runs — so
+			// the CLI conversation model rides the slot like every other knob.
+			writeSettings({ claudeCode: { enabled: true }, compaction: { thresholdTokens: 45_000 }, graph: { enabled: false }, models: { strong: { model: { provider: "claude-code", id: "opus" } } } });
 			assert.equal(catalogContextLimits().has("claude-code:opus"), false, "the CLI catalog placeholder must remain excluded");
 			const chat = chatStore.createChat("Synthetic CLI side budget");
-			chatStore.saveSettings(chat.id, { model: { provider: "claude-code", id: "opus" } });
 			const internal = scenario.startsWith("internal"), steered = scenario.includes("steer"), retry = scenario.startsWith("retry");
 			const overflow = scenario.endsWith("overflow");
 			const report = steered && overflow ? 80_000 : scenario === "reserve-overflow" ? 73_000 : 1_000_000;

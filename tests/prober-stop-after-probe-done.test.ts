@@ -54,6 +54,7 @@ const { dismissedAnswer } = await import("../src/core/question-core.ts");
 const { phaseAt3Lh } = await import("../src/core/phases.ts");
 const { chatStore } = await import("../src/store/chats.ts");
 const { jobStore } = await import("../src/store/jobs.ts");
+const { readSettings, writeSettings } = await import("../src/store/settings.ts");
 const { handleChatInput } = await import("../src/server/chat-handler.ts");
 const { SessionModel } = await import("../components/session-core.ts");
 const { deliverJobResult, discardChatDeliveries, listJobs, recoverStaleJobs, setTurnRunner } = await import("../src/server/jobs.ts");
@@ -286,7 +287,11 @@ describe("issue #461: prober stops cleanly after probe_done", () => {
 		}[mode];
 		it(`a successful conclusion ${title}`, { timeout: 15_000 }, async () => {
 			const chatId = chatStore.createChat("Probe handoff integration").id;
-			chatStore.saveSettings(chatId, { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } });
+			// Standard mode (owner 2026-12-10): the conversation model is the
+			// settings record's strong slot — a per-chat pin never runs — so
+			// configure the slot (this also leaves the unopened `other` chat
+			// below fully configured, exactly as its chat pin used to).
+			writeSettings({ ...readSettings(), models: { strong: { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } } } });
 			const prober = scripted("openrouter", "z-ai/glm-5.3-flash", [
 				fauxAssistantMessage([
 					fauxToolCall("probe_done", { assessment: ASSESSMENT }, { id: "pd-ok" }),
@@ -409,7 +414,6 @@ describe("issue #461: prober stops cleanly after probe_done", () => {
 							// job marker is already durable. The sweep may repair
 							// bookkeeping there, but must not start inference.
 							const other = chatStore.createChat("Unmounted probe with stale pending job metadata").id;
-							chatStore.saveSettings(other, { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } });
 							const otherJob = pendingJob(other);
 							const original = [buildSubagentSteer(otherJob, result), ...concluded.messages];
 							chatStore.saveMessages(other, original);
@@ -493,9 +497,12 @@ describe("issue #461: prober stops cleanly after probe_done", () => {
 		];
 		let wakes = 0;
 		setTurnRunner(async () => { wakes++; return 200; });
+		// Standard mode (owner 2026-12-10): the conversation model is the
+		// settings record's strong slot — a per-chat pin never runs — so one
+		// slot write leaves every case chat fully configured.
+		writeSettings({ ...readSettings(), models: { strong: { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } } } });
 		const chats = cases.map(({ name, messages, continuation }) => {
 			const { id } = chatStore.createChat(name);
-			chatStore.saveSettings(id, { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } });
 			const original = messages(id);
 			chatStore.saveMessages(id, original);
 			assert.equal(SessionModel.needsContinuation(original), continuation, name);

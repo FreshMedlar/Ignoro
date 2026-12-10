@@ -36,6 +36,7 @@ const { handleChatRequest } = await import("../src/server/chat-handler.ts");
 const { runningTurn } = await import("../src/server/turn-runs.ts");
 const { chatStore } = await import("../src/store/chats.ts");
 const { jobStore } = await import("../src/store/jobs.ts");
+const { readSettings, writeSettings } = await import("../src/store/settings.ts");
 const { endsInFailedTurn, failedResponseAtEnd } = await import("../src/core/input-events.ts");
 
 after(() => {
@@ -84,7 +85,12 @@ async function turn(engine: PiEngine, chatId: string, input: unknown, buildAgent
 
 function createConfiguredChat(title: string, kind?: "practice") {
 	const chat = chatStore.createChat(title, kind);
-	chatStore.saveSettings(chat.id, { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } });
+	// Standard mode (owner 2026-12-10): the conversation model is the
+	// settings record's strong slot — the per-chat pin this fixture used
+	// to write never runs, so the slot carries the scripted turn's model
+	// (merged over the record, never replacing its other sections).
+	const record = readSettings() ?? { version: 1 };
+	writeSettings({ ...record, models: { ...record.models, strong: { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } } } });
 	return chat;
 }
 

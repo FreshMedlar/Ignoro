@@ -32,38 +32,56 @@ import { createCanvas } from "@napi-rs/canvas";
 import { Value } from "typebox/value";
 import { createFauxCore, fauxAssistantMessage, fauxToolCall, type FauxResponseStep, type ToolCall } from "@earendil-works/pi-ai";
 import { renderToStaticMarkup } from "react-dom/server";
-import { PATHS } from "../config.ts";
-import {
+import * as os from "node:os";
+import type { DemoRunResult, HeadlessApi } from "../src/agent/subagents/headless.ts";
+import type { SteerMessage, JobRecord } from "../src/core/contracts.ts";
+import type { PiEngine } from "../src/agent/models.ts";
+
+// ── the seam, BEFORE any config-loading import (the chat-birth-stamp
+// discipline). Standard mode (owner 2026-12-10): a conversation runs the
+// settings record's strong slot, so this file's fixture WRITES the record —
+// and every settings-writing test owns its data dir (the settings-store
+// one-fs-owner policy): isolated LH_DATA_DIR + auth, nothing shared with the
+// runner's real data. The key-presence turn gate (provider-key interlude,
+// 2026-09-25) reads env-first truth, so the strong slot's openrouter key must
+// be present like any real setup. ──
+const directory = fs.mkdtempSync(path.join(os.tmpdir(), "lh-demos-"));
+const originalEnv = process.env;
+process.env = { PATH: originalEnv.PATH, HOME: directory, NODE_ENV: "test", NODE_TEST_CONTEXT: originalEnv.NODE_TEST_CONTEXT, LH_DATA_DIR: directory, LH_AUTH_FILE: path.join(directory, "auth.json"), OPENROUTER_API_KEY: "test-key-presence-gate" };
+fs.writeFileSync(process.env.LH_AUTH_FILE!, "{}");
+
+const { PATHS } = await import("../config.ts");
+const {
 	buildDemoSrcDoc,
 	DEMO_BRIDGE_SCRIPT,
 	DemoCard,
 	DemoErrorChip,
 	INITIAL_DEMO_BRIDGE_STATE,
 	reduceDemoBridgeState,
-} from "../components/artifacts/demo-card.tsx";
-import { svgNaturalWidth, VisualCard, VisualOutputCard } from "../components/artifacts/visual-card.tsx";
-import { slugFilename } from "../components/artifacts/download.ts";
-import { chartSize } from "../components/session-overlay.tsx";
-import { SubagentSteerCard } from "../components/artifacts/steer-card.tsx";
-import { DispatchCard } from "../components/artifacts/dispatch-card.tsx";
-import { JobCard, PdfJobCard } from "../components/artifacts/job-card.tsx";
-import { ToolCallCard } from "../components/artifacts/tool-call-card.tsx";
-import { JobsContext } from "../components/jobs-context.ts";
-import { demoInputSchema, jobTools, pdfInputSchema, visualInputSchema } from "../src/agent/tools/jobs.ts";
-import { runDemoBuilder } from "../src/agent/subagents/demo-builder.ts";
-import { headlessOverride, realHeadless, type DemoRunResult, type HeadlessApi } from "../src/agent/subagents/headless.ts";
-import { createJobRunner, demoModelOverride, visualModelOverride } from "../src/agent/subagents/runner.ts";
-import { runVisualMaker } from "../src/agent/subagents/visual-maker.ts";
-import { buildAbortSteer, buildSubagentSteer, isSubagentFailure, setSteerUiInverted, type SteerMessage } from "../src/core/contracts.ts";
-import type { JobRecord } from "../src/core/contracts.ts";
-import { createTeacherTools } from "../src/agent/tools.ts";
-import { chatStore } from "../src/store/chats.ts";
-import { jobStore } from "../src/store/jobs.ts";
-import { handleChatRequest } from "../src/server/chat-handler.ts";
-import { runningTurn } from "../src/server/turn-runs.ts";
-import { createTeacherAgent } from "../src/agent/teacher-agent.ts";
-import { projectView as projectNative } from "../src/core/view.ts";
-import type { PiEngine } from "../src/agent/models.ts";
+} = await import("../components/artifacts/demo-card.tsx");
+const { svgNaturalWidth, VisualCard, VisualOutputCard } = await import("../components/artifacts/visual-card.tsx");
+const { slugFilename } = await import("../components/artifacts/download.ts");
+const { chartSize } = await import("../components/session-overlay.tsx");
+const { SubagentSteerCard } = await import("../components/artifacts/steer-card.tsx");
+const { DispatchCard } = await import("../components/artifacts/dispatch-card.tsx");
+const { JobCard, PdfJobCard } = await import("../components/artifacts/job-card.tsx");
+const { ToolCallCard } = await import("../components/artifacts/tool-call-card.tsx");
+const { JobsContext } = await import("../components/jobs-context.ts");
+const { demoInputSchema, jobTools, pdfInputSchema, visualInputSchema } = await import("../src/agent/tools/jobs.ts");
+const { runDemoBuilder } = await import("../src/agent/subagents/demo-builder.ts");
+const { headlessOverride, realHeadless } = await import("../src/agent/subagents/headless.ts");
+const { createJobRunner, demoModelOverride, visualModelOverride } = await import("../src/agent/subagents/runner.ts");
+const { runVisualMaker } = await import("../src/agent/subagents/visual-maker.ts");
+const { buildAbortSteer, buildSubagentSteer, isSubagentFailure, setSteerUiInverted } = await import("../src/core/contracts.ts");
+const { createTeacherTools } = await import("../src/agent/tools.ts");
+const { chatStore } = await import("../src/store/chats.ts");
+const { jobStore } = await import("../src/store/jobs.ts");
+const { handleChatRequest } = await import("../src/server/chat-handler.ts");
+const { runningTurn } = await import("../src/server/turn-runs.ts");
+const { createTeacherAgent } = await import("../src/agent/teacher-agent.ts");
+const { projectView: projectNative } = await import("../src/core/view.ts");
+const { readSettings, writeSettings } = await import("../src/store/settings.ts");
+const { artifactRenderers } = await import("../components/artifacts/index.ts");
 
 /**
  * A fake deliver seam + a runner wired like the chat-handler's, per test:
@@ -87,14 +105,6 @@ function testRunner() {
 	});
 	return { steers, runner };
 }
-import { artifactRenderers } from "../components/artifacts/index.ts";
-
-// The key-presence turn gate (provider-key interlude, 2026-09-25): scripted
-// turns pin openrouter per chat — the gate reads env-first truth, so the
-// key must be present in the test process like any real setup.
-process.env.OPENROUTER_API_KEY ??= "test-key-presence-gate";
-
-
 
 const JOBS_DIR = path.join(PATHS.data, "jobs");
 const createdChats: string[] = [];
@@ -118,6 +128,8 @@ after(() => {
 	headlessOverride.current = undefined;
 	demoModelOverride.current = undefined;
 	visualModelOverride.current = undefined;
+	process.env = originalEnv;
+	fs.rmSync(directory, { recursive: true, force: true });
 });
 
 /** A scripted pi engine (faux provider): the response queue replaces the old
@@ -969,8 +981,11 @@ describe("demo/visual job runners", () => {
 		const chat = chatStore.createChat("Test: demo spawn dispatch");
 		createdChats.push(chat.id);
 		// BYOK turn gate (owner, 2026-09-22): the scripted chat needs a
-		// conversation model — the per-chat pin, exactly like the setup flow.
-		chatStore.saveSettings(chat.id, { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } });
+		// conversation model — standard mode (owner 2026-12-10) runs the
+		// record's strong slot, so the fixture configures it (the
+		// per-chat pin never runs).
+		const record = readSettings() ?? { version: 1 };
+		writeSettings({ ...record, models: { ...record.models, strong: { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } } } });
 
 		// A teacher that calls demo on turn 1, then continues in the SAME turn.
 		const teacher = scriptedModel([

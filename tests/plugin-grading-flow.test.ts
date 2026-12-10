@@ -23,6 +23,7 @@ const { getPluginHost } = await import("../src/server/plugins.ts");
 const { handleChatRequest } = await import("../src/server/chat-handler.ts");
 const { createTeacherAgent } = await import("../src/agent/teacher-agent.ts");
 const { chatStore } = await import("../src/store/chats.ts");
+const { writeSettings, readSettings } = await import("../src/store/settings.ts");
 const { isTurnRunning } = await import("../src/server/turn-liveness.ts");
 const { abortTurn, runningTurn, turnFailure } = await import("../src/server/turn-runs.ts");
 const { pendingPluginQuestionOf, newUserMessage } = await import("../src/core/native-messages.ts");
@@ -40,7 +41,9 @@ async function fixture(t: TestContext, grade: (context: PluginQuestionGradingCon
 		probe: { toolName, description: "Pose code" }, gradeAnswer: grade });
 	t.after(off);
 	const chat = chatStore.createChat("Isolated grading flow");
-	chatStore.saveSettings(chat.id, { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } });
+	// Standard mode (owner 2026-12-10): the conversation runs the strong slot
+	// in the settings record; a per-chat model pin never runs.
+	writeSettings({ version: 1, models: { strong: { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } } } });
 	const assistantId = `${id}-assistant`;
 	const occurrence = { messageId: assistantId, contentIndex: 0, toolCallId: `${id}-call`, toolName };
 	const snapshot = { protocolVersion: 2, pluginId: "grading-fixture", typeId: id, label: "Code", variant: "probe", questionId: `${id}-question`, occurrence, contractVersion: 1,
@@ -135,12 +138,16 @@ test("a model change during grading preserves the admitted model and applies onl
 	t.after(() => release.resolve(true));
 	const f = await fixture(t, async context => { gradingSignal = context.signal; started.resolve(); return release.promise; });
 	const response = f.post(); await f.waitStarted(started.promise, response);
-	const nextSettings = { model: { provider: "openai", id: "gpt-4" } };
-	chatStore.saveSettings(f.chat.id, nextSettings);
+	// Standard mode (owner 2026-12-10): the strong slot governs the
+	// conversation, so the mid-grading model change targets the slot; the
+	// admitted engine is preserved and the new slot applies only to the
+	// next request.
+	const nextSlot = { model: { provider: "openai", id: "gpt-4" } };
+	writeSettings({ version: 1, models: { strong: nextSlot } });
 	assert.equal(gradingSignal.aborted, false);
 	release.resolve(true); await f.settle(await response);
 	assert.deepEqual(f.answer().details.grading, { result: true });
-	assert.equal(f.engineModel(), "z-ai/glm-5.3-flash"); assert.deepEqual(f.saved().settings, nextSettings);
+	assert.equal(f.engineModel(), "z-ai/glm-5.3-flash"); assert.deepEqual(readSettings()?.models?.strong, nextSlot);
 });
 
 test("HTTP abandonment and view detach do not cancel accepted grading work", { timeout: 10000 }, async t => {
