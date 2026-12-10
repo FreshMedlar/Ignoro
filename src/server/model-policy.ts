@@ -10,6 +10,12 @@
  *   → nothing (the existing 503 models_not_configured refusal).
  * A model that is not in the proxy's catalog is never selected, so nothing
  * runs on an id the server cannot serve.
+ *
+ * The policy also carries what the site's admin section sets per capability
+ * tier and per background role — a model AND a reasoning level (owner
+ * 2026-12-10). The reasoning half is why this file exists at all rather than a
+ * single pinned model: a level the record sets but the overlay drops resolves
+ * to `medium` downstream (`src/agent/models.ts`), so the overlay must carry it.
  */
 
 import fs from "node:fs";
@@ -17,7 +23,7 @@ import path from "node:path";
 import { PATHS } from "../../config.ts";
 import { piModels } from "../agent/models.ts";
 import { IGNORO_PROVIDER } from "../core/auth-keys.ts";
-import { firstServableId, parseModelPolicy, withPolicyModel, type ModelPolicy } from "../core/model-policy.ts";
+import { parseModelPolicy, withPolicy, type ModelPolicy } from "../core/model-policy.ts";
 import { STANDARD_USER_SETTINGS } from "../core/settings.ts";
 import type { EffectiveSettings } from "../core/settings-resolution.ts";
 import { writeFileAtomicSync } from "../store/atomic-write.ts";
@@ -70,22 +76,25 @@ export async function refreshModelPolicy(): Promise<boolean> {
 	}
 }
 
-/** The model standard mode resolves to: the first id in the chain the proxy
- *  actually carries, or undefined (nothing configured — the turn gate's 503). */
-export function policyModelId(): string | undefined {
+/** Which ids this process can serve: the policy is validated against the
+ *  catalog, so a model the proxy does not carry is never selected. */
+function servableModel(): (id: string) => boolean {
 	syncIgnoroProvider();
-	return firstServableId(cachedModelPolicy(), (id) => piModels().getModel(IGNORO_PROVIDER.id, id) !== undefined);
+	return (id) => piModels().getModel(IGNORO_PROVIDER.id, id) !== undefined;
 }
 
 /**
  * Overlay the policy onto the resolved settings (standard mode only).
- * EVERY slot and EVERY background role runs on the same model: the ordered
- * list is the whole policy, so auxiliary work cannot drift to a model the
- * server did not name. Dev mode (STANDARD_USER_SETTINGS off) is untouched —
- * it keeps its own slots and picker.
+ * The MODEL is the site's: its per-tier/per-role choice when it names a
+ * servable one, else the ordered list's first servable entry — so no stored
+ * slot survives the overlay. The REASONING level is the site's too, and falls
+ * back to the record's own level (the connect-time default) when it names
+ * none; the overlay never drops it, because a model-named-but-level-less slot
+ * resolves to the baked order's `medium`.
+ * Dev mode (STANDARD_USER_SETTINGS off) is untouched — it keeps its own slots
+ * and picker.
  */
 export function applyModelPolicy(base: EffectiveSettings): EffectiveSettings {
 	if (!STANDARD_USER_SETTINGS) return base;
-	const id = policyModelId();
-	return id ? withPolicyModel(base, id) : base;
+	return withPolicy(base, cachedModelPolicy(), servableModel());
 }

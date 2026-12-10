@@ -49,11 +49,24 @@ decision, asked at startup:
 
 - `GET <IGNORO_API_BASE_URL>/v1/model-policy` (Bearer `IGNORO_API_KEY`)
   returns `{"version": 1, "models": [...]}` — an ORDERED preference list, free
-  models first. ONE list for everything: the first entry the proxy can
-  actually serve runs the strong/cheap/vision slots and every background role
-  (`replay: researcher, demoBuilder, visualMaker, extractor, auditor,
-  sideQuestion`). Order IS the policy; changing routing is a server edit, never
-  an app release.
+  models first — plus, additively, optional `slots` and `roles` maps that name
+  a `{model, reasoning}` pair per capability tier (`strong`, `cheap`, `vision`)
+  and per background role (`researcher, demoBuilder, visualMaker, extractor,
+  auditor, sideQuestion`). The same version 1 carries both: the additions are
+  optional, so an older harness reads `models` and ignores the rest. The first
+  entry the proxy can actually serve runs the strong/cheap/vision slots and
+  every background role. Order IS the policy; changing routing is a server
+  edit, never an app release.
+- **The model AND the reasoning level are the site's decision** (owner ruling,
+  2026-12-10). The proxy's dashboard gains an admin section that sets both per
+  tier and per role; `withPolicy` applies them. A tier/role the policy leaves
+  alone still gets the ordered list's first servable model, and keeps the
+  record's own level — the connect-time default — because the overlay must
+  never drop a level: a slot that names a model but no level resolves to the
+  baked `DEFAULT_THINKING_ORDER`, i.e. `medium`, which silently outranks the
+  default the app itself wrote. `cacheRetention` rides along for the same
+  reason. An unusable field (unknown model id, invalid level, unknown role
+  name) is dropped field by field — never a reason to refuse the whole policy.
 - Resolution chain: policy → cached `data/model-policy.json` → the proxy's
   `deepseek-flash` → nothing (the existing 503 `models_not_configured`
   refusal). Never a phantom default.

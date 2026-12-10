@@ -680,7 +680,9 @@ function sanitizeGeneral(raw: Record<string, unknown>): GeneralSettings {
 	return out;
 }
 
-const THINKING_LEVELS: readonly ThinkingLevel[] = [
+/** Every level pi accepts, narrowest first — the guard the record sanitiser
+ *  and the model policy (src/core/model-policy.ts) both validate against. */
+export const THINKING_LEVELS: readonly ThinkingLevel[] = [
 	"off",
 	"minimal",
 	"low",

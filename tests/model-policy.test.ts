@@ -1,9 +1,10 @@
 /**
- * Server-steered models (owner 2026-12-09): standard mode shows no model UI,
- * so the proxy's ordered preference list decides what every slot and every
- * background role runs. These pin the pure half — the parsing that refuses
- * malformed bodies, the chain order, the first-servable pick, and the overlay
- * that makes ALL FOUR surfaces agree on one model.
+ * Server-steered models (owner 2026-12-09; per-tier/per-role targets and the
+ * reasoning level, owner 2026-12-10): standard mode shows no model UI, so the
+ * proxy decides the model AND the reasoning level for every tier and every
+ * background role. These pin the pure half — the parsing that refuses
+ * malformed bodies and drops only an unusable field, the chain order, the
+ * first-servable pick, and the overlay that makes every surface agree.
  */
 
 import assert from "node:assert/strict";
@@ -16,7 +17,8 @@ import {
 	parseModelPolicy,
 	policyChain,
 	resolveSettings,
-	withPolicyModel,
+	withPolicy,
+	type ModelPolicy,
 } from "../src/core/index.ts";
 
 describe("parseModelPolicy", () => {
@@ -42,6 +44,37 @@ describe("parseModelPolicy", () => {
 		for (const raw of [null, undefined, "models", [], {}, { version: 2, models: ["a"] }, { version: 1 }, { version: 1, models: [] }, { version: 1, models: ["../x"] }]) {
 			assert.equal(parseModelPolicy(raw), null, `refused: ${JSON.stringify(raw)}`);
 		}
+	});
+});
+
+describe("parseModelPolicy — per-tier and per-role targets", () => {
+	it("keeps the site's model and reasoning for a tier and a role", () => {
+		const policy = parseModelPolicy({
+			version: 1,
+			models: ["subq-savant-1.4"],
+			slots: { strong: { model: "subq-savant-1.4", reasoning: "high" } },
+			roles: { researcher: { reasoning: "low" } },
+		});
+		assert.deepEqual(policy, {
+			version: 1,
+			models: ["subq-savant-1.4"],
+			slots: { strong: { model: "subq-savant-1.4", reasoning: "high" } },
+			roles: { researcher: { reasoning: "low" } },
+		});
+	});
+
+	it("drops only the unusable field, never the whole policy", () => {
+		const policy = parseModelPolicy({
+			version: 1,
+			models: ["a"],
+			slots: { strong: { model: "../escape", reasoning: "turbo" }, cheap: { reasoning: "low" }, vision: "high" },
+			roles: { deckBuilder: { model: "b" } },
+		});
+		assert.deepEqual(policy, { version: 1, models: ["a"], slots: { cheap: { reasoning: "low" } } });
+	});
+
+	it("a v1 body without targets parses to exactly the old policy", () => {
+		assert.deepEqual(parseModelPolicy({ version: 1, models: ["a"] }), { version: 1, models: ["a"] });
 	});
 });
 
@@ -79,36 +112,100 @@ describe("firstServableId", () => {
 	});
 });
 
-describe("withPolicyModel", () => {
+describe("withPolicy", () => {
 	const base = resolveSettings(null);
+	const servable = (id: string) => id === "subq-savant-1.4" || id === "deepseek-flash";
+	const pinned = (policy: ModelPolicy, base0 = base) => withPolicy(base0, policy, servable);
 
-	it("pins every slot AND every background role to the one model", () => {
-		const pinned = withPolicyModel(base, "subq-savant-1.4");
+	it("pins every tier to the ordered list's first servable entry", () => {
+		const out = pinned({ version: 1, models: ["subq-savant-1.4", "deepseek-flash"] });
 		for (const slot of ["strong", "cheap", "vision"] as const) {
-			assert.deepEqual(pinned.models[slot], { provider: MODEL_POLICY_PROVIDER, id: "subq-savant-1.4" }, slot);
+			assert.deepEqual(out.models[slot], { provider: MODEL_POLICY_PROVIDER, id: "subq-savant-1.4" }, slot);
 		}
+		// Unnamed roles keep riding their slot, which is now the policy's model.
 		for (const role of BACKGROUND_MODEL_ROLES) {
-			assert.deepEqual(pinned.agent.models[role], { provider: MODEL_POLICY_PROVIDER, id: "subq-savant-1.4" }, role);
+			assert.equal(out.agent.models[role], base.agent.models[role], role);
 		}
+	});
+
+	it("applies the site's per-tier model and reasoning", () => {
+		const out = pinned({
+			version: 1,
+			models: ["subq-savant-1.4"],
+			slots: {
+				strong: { model: "subq-savant-1.4", reasoning: "high" },
+				cheap: { model: "deepseek-flash", reasoning: "off" },
+			},
+		});
+		assert.deepEqual(out.models.strong, { provider: MODEL_POLICY_PROVIDER, id: "subq-savant-1.4", thinkingLevel: "high" });
+		assert.deepEqual(out.models.cheap, { provider: MODEL_POLICY_PROVIDER, id: "deepseek-flash", thinkingLevel: "off" });
+		// An unnamed tier still gets the policy's model, and no invented level.
+		assert.deepEqual(out.models.vision, { provider: MODEL_POLICY_PROVIDER, id: "subq-savant-1.4" });
+	});
+
+	it("keeps the record's reasoning level when the site names none — never medium by accident", () => {
+		const stored = resolveSettings({
+			version: 1,
+			models: { strong: { model: { provider: "ignoro", id: "deepseek-flash" }, thinkingLevel: "low" } },
+		});
+		const out = pinned({ version: 1, models: ["subq-savant-1.4"] }, stored);
+		assert.equal(out.models.strong?.id, "subq-savant-1.4");
+		assert.equal(out.models.strong?.thinkingLevel, "low");
+	});
+
+	it("lets the site's reasoning override the record's", () => {
+		const stored = resolveSettings({
+			version: 1,
+			models: { strong: { model: { provider: "ignoro", id: "deepseek-flash" }, thinkingLevel: "low" } },
+		});
+		const out = pinned({ version: 1, models: ["subq-savant-1.4"], slots: { strong: { reasoning: "max" } } }, stored);
+		assert.equal(out.models.strong?.thinkingLevel, "max");
+	});
+
+	it("keeps a tier's cache retention", () => {
+		const stored = resolveSettings({
+			version: 1,
+			models: { cheap: { model: { provider: "ignoro", id: "deepseek-flash" }, cacheRetention: "long" } },
+		});
+		const out = pinned({ version: 1, models: ["subq-savant-1.4"] }, stored);
+		assert.equal(out.models.cheap?.cacheRetention, "long");
+	});
+
+	it("applies a background role's own target, level included", () => {
+		const out = pinned({ version: 1, models: ["subq-savant-1.4"], roles: { researcher: { model: "deepseek-flash", reasoning: "low" } } });
+		assert.deepEqual(out.agent.models.researcher, { provider: MODEL_POLICY_PROVIDER, id: "deepseek-flash", thinkingLevel: "low" });
+	});
+
+	it("falls back to the chain when a target names a model the proxy cannot serve", () => {
+		const out = pinned({ version: 1, models: ["subq-savant-1.4"], slots: { strong: { model: "not-served", reasoning: "high" } } });
+		assert.equal(out.models.strong?.id, "subq-savant-1.4");
+		assert.equal(out.models.strong?.thinkingLevel, "high");
+	});
+
+	it("leaves the record untouched when nothing is servable — the honest 503 path", () => {
+		assert.deepEqual(withPolicy(base, { version: 1, models: ["x"] }, () => false), base);
+		assert.deepEqual(withPolicy(base, null, () => false), base);
 	});
 
 	it("overrides a stored slot the user never sees in standard mode", () => {
 		const stored = resolveSettings({
 			version: 1,
-			models: { strong: { model: { provider: "openai", id: "gpt-5" }, thinkingLevel: "high" }, cheap: { model: { provider: "openai", id: "gpt-5-mini" } } },
+			models: { strong: { model: { provider: "openai", id: "gpt-5" } }, cheap: { model: { provider: "openai", id: "gpt-5-mini" } } },
 			agent: { models: { researcher: { model: { provider: "anthropic", id: "claude" } } } },
 		});
-		const pinned = withPolicyModel(stored, "subq-savant-1.4");
-		assert.deepEqual(pinned.models.strong, { provider: MODEL_POLICY_PROVIDER, id: "subq-savant-1.4" });
-		assert.deepEqual(pinned.models.cheap, { provider: MODEL_POLICY_PROVIDER, id: "subq-savant-1.4" });
-		assert.deepEqual(pinned.agent.models.researcher, { provider: MODEL_POLICY_PROVIDER, id: "subq-savant-1.4" });
+		const out = pinned({ version: 1, models: ["subq-savant-1.4"] }, stored);
+		assert.deepEqual(out.models.strong, { provider: MODEL_POLICY_PROVIDER, id: "subq-savant-1.4" });
+		assert.deepEqual(out.models.cheap, { provider: MODEL_POLICY_PROVIDER, id: "subq-savant-1.4" });
+		// Unnamed role: its own stored override survives, riding the pinned tier.
+		assert.equal(out.agent.models.researcher?.id, "claude");
+		assert.equal(out.agent.models.researcher?.provider, "anthropic");
 	});
 
 	it("leaves everything else in the record alone", () => {
 		const stored = resolveSettings({ version: 1, compaction: { thresholdTokens: 77_000 }, graph: { enabled: false } });
-		const pinned = withPolicyModel(stored, "deepseek-flash");
-		assert.equal(pinned.compaction.thresholdTokens, 77_000);
-		assert.equal(pinned.graph.enabled, false);
-		assert.equal(pinned.general.language, stored.general.language);
+		const out = pinned({ version: 1, models: ["deepseek-flash"] }, stored);
+		assert.equal(out.compaction.thresholdTokens, 77_000);
+		assert.equal(out.graph.enabled, false);
+		assert.equal(out.general.language, stored.general.language);
 	});
 });

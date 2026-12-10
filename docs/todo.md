@@ -200,7 +200,13 @@ reasoning tokens than the connect default intends, and the level half of
 **Owner ruling 2026-12-10:** the level is the SITE's decision. The proxy will
 serve per-role model + reasoning, and its dashboard gains an admin section to
 set both per role; the harness applies what it is told and never invents a
-level. **Fixing.**
+level. **Fixed in this repo:** the policy parses optional `slots`/`roles`
+targets (`{model, reasoning}` each, additive under version 1), and `withPolicy`
+applies the site's model per tier/role while keeping the record's level when the
+site names none — so the connect default's `low` now reaches the engine.
+`cacheRetention` is preserved too. Tests in `tests/model-policy.test.ts` pin
+each case. **Still to do in `ignoro-billing`:** the `/v1/model-policy` payload
+and the admin section that writes it.
 
 **B. The shipped flashcards core plugin still shows a model picker and a
 thinking picker.** `settings-dialog.tsx:278` keeps core plugins visible in
@@ -214,6 +220,9 @@ standard mode, `plugins/flashcards/src/main.js:413-414` mounts
 standard-mode user can pin a non-policy model and a higher reasoning level for
 flashcards — what the overlay exists to prevent. (Catalog slots themselves are
 correct: `src/server/model-catalog.ts:134` reads `effectiveSettings()`.)
+Already an open item as §3 item 6; what this audit adds is that the picker's
+stored override OUTRANKS the policy (`backend.cjs:229`), so the control is not
+merely visible — it is authoritative for that plugin's model calls.
 
 **C. LearnHarness endpoints are live in shipped code.**
 `src/core/community-catalog.ts:1-3` carries
