@@ -57,6 +57,11 @@ decision, asked at startup:
 - Resolution chain: policy → cached `data/model-policy.json` → the proxy's
   `deepseek-flash` → nothing (the existing 503 `models_not_configured`
   refusal). Never a phantom default.
+- Conversations run the policy too (owner decision, 2026-12-10): in standard
+  mode `resolveConversationSpec` IGNORES a chat record's stored model pin —
+  it is creation-time artifact data and never a runtime choice. A stale pin
+  cannot override the policy-overlaid strong slot; dev builds keep the
+  picker and the pin.
 - `GET <base>/v1/models` supplies the provider catalog, cached in
   `data/ignoro-models.json`; the compiled `IGNORO_MODELS` seeds are only the
   offline fallback. A model the proxy adds therefore needs no app release. A
