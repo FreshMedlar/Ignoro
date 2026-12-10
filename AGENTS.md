@@ -151,23 +151,12 @@ Procedure for pulling upstream in:
    behavior for genuinely new code, keep our copy, our i18n and our defaults
    (`demo` off, proxy provider, release workflow). Never accept upstream's
    "LearnHarness" spelling in place of ours.
-4. `npm run debrand` — re-applies the Ignoro naming
-   (`scripts/rebrand/debrand.mjs`, explained in `scripts/rebrand/README.md`) over
-   the tracked tree and renames `skills/learnharness` back to `skills/ignoro`.
-   It is idempotent, and it deliberately leaves identifiers alone:
-   `skills/learnharness-plugins/` and its zip, the `learnharness-plugin-api`
-   package name, the `x-learnharness-*` headers (including the `X-LearnHarness-*`
-   test spelling), the ChatGPT tool namespace, licence attribution and
-   `docs/archive/`.
-   **Owner ruling 2026-12-10:** only shipped, user-visible copy and product
-   identity must read Ignoro. Maintainer/developer docs may name upstream —
-   agents learn which project that is from this file — and so may the lowercase
-   identifiers a learner never sees: `docs/plugin-architecture.md`'s
-   `learnharness.ai` feed address, the `Symbol.for("learnharness.*")` brands,
-   `application/x-learnharness-source`, the `.learnharness-<id>.tmp` update temp
-   name, the plugin package names and `learnharness-web` in
-   `scripts/sync-community-catalog.ts`. Do not re-report them as leaks; the
-   pass rewrites the CamelCase product name only.
+4. `npm run debrand` — re-applies the Ignoro naming over the tracked tree. It is
+   idempotent. Read `scripts/rebrand/README.md` when you need the detail: why we
+   rename, the three replacement rules, the identifiers it keeps and the identity
+   values it cannot reach. Owner ruling 2026-12-10: only shipped, user-visible
+   copy and product identity must read Ignoro; developer docs and the lowercase
+   identifiers that keep upstream's name are deliberate, so do not re-report them.
 5. Regenerate what merges cannot: `docs/plugin-api/` (via
    `scripts/build-plugin-types.mjs` into a temp dir, then
    `scripts/build-plugin-api-reference.mjs` into `docs/plugin-api`), and after a
