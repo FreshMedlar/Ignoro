@@ -92,16 +92,23 @@ without a redeploy, and tests.
    the loopback callback 403'd in packaged builds until `9f9426e2` exempted
    exactly that route from the desktop gate (that commit is local, unpushed,
    and not in the `v0.8.0-ignoro.1` draft).
-3. **Live-verify SubQ through the proxy** with a real key: one chat turn, one
-   streaming turn, one tool/function-calling turn, and a `reasoning_effort`
-   sweep (off/low/medium/max) proving the normalisation holds. Read SubQ's real
-   limits from `GET /v1/models` and replace the provisional 32 768 output cap
-   in `app/pricing.py`.
+3. **Done 2026-12-10 — SubQ live-verified through the deployed proxy** with
+   the owner's key: a non-streaming chat turn, a streaming turn (SSE with
+   `[DONE]`, reasoning deltas arriving before content), a function-calling
+   turn (`finish_reason: tool_calls`), and the `reasoning_effort` sweep (low
+   mapped, default high, max) — all at zero credits. `GET /v1/models`
+   publishes no per-model limits, so the provisional 32 768 output cap in
+   `app/pricing.py` stays (the API docs recommend `max_tokens` above 16 000 or
+   omitting it). One provider docstring correction landed in billing
+   (`94d50b5`): minimal/medium/xhigh are accepted compat aliases, not errors.
 4. **Decide the empty-wallet rule for the free model.** `proxy.py` refuses any
    request at `balance <= 0` (an explicit do-not-regress rule in the billing
    repo's AGENTS.md), so `subq-savant-1.4` costs 0 credits but is unreachable
    for a profile with no credit. Free-preview access for zero-balance profiles
-   would change the hard spend limit — owner call, not made.
+   would change the hard spend limit — owner call, not made. **2026-12-10:**
+   the owner's own profile was funded (top-up), unblocking personal testing;
+   the end-user question — can a brand-new zero-balance profile reach the free
+   model — is still open.
 5. **Ship the harness.** Version bump, tag, publish and test-install per
    AGENTS.md → *Release checklist*. Builds without the model-policy fetch fail
    closed to the seeds (`deepseek-flash`); the proxy has served the real policy
