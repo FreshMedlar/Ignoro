@@ -21,13 +21,29 @@
  */
 
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { createProberAgent, createTeacherAgent, type TeachingAgent } from "../src/agent/teacher-agent.ts";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { after, describe, it } from "node:test";
 import type { ProberToolContext } from "../src/agent/tools.ts";
-import { jobStore } from "../src/store/jobs.ts";
-import { chatStore } from "../src/store/chats.ts";
+import type { TeachingAgent } from "../src/agent/teacher-agent.ts";
 import { createFauxCore } from "@earendil-works/pi-ai";
 import type { PiEngine } from "../src/agent/models.ts";
+
+// ── the seam, BEFORE any config-loading import ──────────────────────────────
+// The store and agent modules reach config.ts, which fixes DATA_ROOT as it
+// loads; imported statically they would win over this assignment and the
+// fixture chat would be written into the repo's data/.
+const TMP_DATA = fs.mkdtempSync(path.join(os.tmpdir(), "lh-api-key-hook-"));
+process.env.LH_DATA_DIR = TMP_DATA;
+
+const { createProberAgent, createTeacherAgent } = await import("../src/agent/teacher-agent.ts");
+const { jobStore } = await import("../src/store/jobs.ts");
+const { chatStore } = await import("../src/store/chats.ts");
+
+after(() => {
+	fs.rmSync(TMP_DATA, { recursive: true, force: true });
+});
 
 /** A scripted pi engine — the agent builds need an injected engine since
  * BYOK removed the factory pins (owner, 2026-09-22). */

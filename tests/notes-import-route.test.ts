@@ -1,18 +1,34 @@
 import assert from "node:assert/strict";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
 import { after, it } from "node:test";
-import { POST } from "../app/api/graph/import/route.ts";
-import { extraction, sourceDirectory } from "../src/server/index.ts";
-import { ModelsNotConfiguredError, ProviderKeyMissingError } from "../src/core/settings.ts";
-import { createExtractionPipeline, NotesImportError } from "../src/agent/subagents/extraction.ts";
 import { createFauxCore, fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
-import { stores } from "../src/server/stores.ts";
 import type { GraphStore } from "../src/core/ports.ts";
 import type { GraphNode, GraphChain, NotesSource, SessionCheckpoint } from "../src/core/contracts.ts";
+// The class is loaded below as a value; its outcome union is needed as a type.
+import type { NotesImportError as NotesImportErrorType } from "../src/agent/subagents/extraction.ts";
 import { tinyPdf } from "./helpers/tiny-pdf.ts";
 import { MAX_IMPORT_BODY_BYTES, MAX_IMPORT_BYTES } from "../lib/notes-import-limits.ts";
 
+// ── the seam, BEFORE any config-loading import ──────────────────────────────
+// The route handler and the stores reach config.ts; imported statically they
+// would fix DATA_ROOT before this assignment and the import's graph writes
+// (source organization, format stamp) would land in the repo's data/.
+const TMP_DATA = fs.mkdtempSync(path.join(os.tmpdir(), "lh-notes-import-"));
+process.env.LH_DATA_DIR = TMP_DATA;
+
+const { POST } = await import("../app/api/graph/import/route.ts");
+const { extraction, sourceDirectory } = await import("../src/server/index.ts");
+const { ModelsNotConfiguredError, ProviderKeyMissingError } = await import("../src/core/settings.ts");
+const { createExtractionPipeline, NotesImportError } = await import("../src/agent/subagents/extraction.ts");
+const { stores } = await import("../src/server/stores.ts");
+
 const original = extraction.importNotes;
-after(() => { extraction.importNotes = original; });
+after(() => {
+	extraction.importNotes = original;
+	fs.rmSync(TMP_DATA, { recursive: true, force: true });
+});
 function request(names: string[]) {
 	const form = new FormData();
 	for (const name of names) form.append("files", new File(["identical text"], name));
@@ -22,7 +38,7 @@ function request(names: string[]) {
 it("route keeps three-worker batching, request positions and mixed per-file outcomes/config details", async () => {
 	let active = 0;
 	let peak = 0;
-	const outcomeOf: Record<string, NotesImportError["outcome"]> = { "failed.md": "failed", "partial.md": "partial", "aborted.md": "aborted", "busy.md": "busy" };
+	const outcomeOf: Record<string, NotesImportErrorType["outcome"]> = { "failed.md": "failed", "partial.md": "partial", "aborted.md": "aborted", "busy.md": "busy" };
 	extraction.importNotes = async ({ filePath }) => {
 		active++; peak = Math.max(peak, active);
 		try {

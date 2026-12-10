@@ -1,12 +1,26 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { after } from "node:test";
 import * as fs from "node:fs";
-import { chatStore } from "../src/store/chats.ts";
-import { graphStore } from "../src/store/graph.ts";
-import { PATHS, SOURCES_FILE } from "../config.ts";
-import { callCost, jobCost, sessionCost, turnCost } from "../src/server/pricing.ts";
-import { sumSteps } from "../src/core/prices.ts";
+import * as os from "node:os";
+import * as path from "node:path";
 import type { CallUsage, ExtractionRunUsage, JobRecord, TurnUsage } from "../src/core/contracts.ts";
+
+// ── the seam, BEFORE any config-loading import ──────────────────────────────
+// The stores and the pricing helper reach config.ts, which fixes DATA_ROOT as
+// it loads; statically imported they would beat this assignment and the format
+// stamp would be written into the repo's data/graph.
+const TMP_DATA = fs.mkdtempSync(path.join(os.tmpdir(), "lh-usage-"));
+process.env.LH_DATA_DIR = TMP_DATA;
+
+const { chatStore } = await import("../src/store/chats.ts");
+const { graphStore } = await import("../src/store/graph.ts");
+const { PATHS, SOURCES_FILE } = await import("../config.ts");
+const { callCost, jobCost, sessionCost, turnCost } = await import("../src/server/pricing.ts");
+const { sumSteps } = await import("../src/core/prices.ts");
+
+after(() => {
+	fs.rmSync(TMP_DATA, { recursive: true, force: true });
+});
 
 const call = (over: Partial<CallUsage> = {}): CallUsage => ({
 	inputTokens: 0, outputTokens: 0, cacheReadTokens: undefined,

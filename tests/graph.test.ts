@@ -7,28 +7,46 @@
  * idempotency guarantees. No events ledger: quiz outcomes and
  * understanding observations are no longer formalized in the graph.
  *
- * Ledger isolation: PATHS is fixed at import time, so the five data/graph
- * ledgers are backed up and cleared before the suite and restored after
- * (try/finally-shaped: the after() hook always runs, even on failure).
- * The chat fixtures are real ChatRecords in the chat store (created and
- * deleted by this suite) — the merger reads exactly what production reads.
+ * Ledger isolation: the whole suite runs under its own LH_DATA_DIR, set
+ * before config.ts loads, so PATHS and the graph stores point at a temp
+ * directory and every ledger write below is disposable. (It used to back up
+ * and clear the real data/graph files instead, which left new ones behind.)
+ * The chat fixtures are real ChatRecords in the chat store — the merger reads
+ * exactly what production reads.
  * The full LLM pipeline (extractor → auditor) is tested in
  * tests/extraction.test.ts with mock models.
  */
 
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
 import { after, describe, it } from "node:test";
 import type { AuditVerdicts, GraphChain, GraphNode, SessionFindings } from "../src/core/contracts.ts";
 import type { QuestionAnswerData } from "../src/core/question-core.ts";
 import type { LhMessage } from "../src/core/native-messages.ts";
-import { projectView as projectNative } from "../src/core/view.ts";
-import { deriveView, getGraph, graphSnapshot, mergeFindings, type GraphDeps } from "../src/core/graph.ts";
-import { coverageSlots } from "../src/core/coverage.ts";
-import { graphStore } from "../src/store/graph.ts";
-import { chatStore } from "../src/store/chats.ts";
-import { GRAPH_FORMAT_FILE, LEDGER_FILES, PATHS, SOURCES_FILE } from "../config.ts";
-import { CURRENT_GRAPH_FORMAT_VERSION } from "../src/core/contracts/graph.ts";
+import type { GraphDeps } from "../src/core/graph.ts";
+import type { ChatDeletionStats, NodeDeletionStats } from "../src/core/graph-deletion.ts";
+
+// ── the seam, BEFORE any config-loading import ──────────────────────────────
+const TMP_DATA = fs.mkdtempSync(path.join(os.tmpdir(), "lh-graph-"));
+process.env.LH_DATA_DIR = TMP_DATA;
+
+const { projectView: projectNative } = await import("../src/core/view.ts");
+const { deriveView, getGraph, graphSnapshot, mergeFindings } = await import("../src/core/graph.ts");
+const { coverageSlots } = await import("../src/core/coverage.ts");
+const { graphStore } = await import("../src/store/graph.ts");
+const { chatStore } = await import("../src/store/chats.ts");
+const { GRAPH_FORMAT_FILE, LEDGER_FILES, PATHS } = await import("../config.ts");
+const { CURRENT_GRAPH_FORMAT_VERSION } = await import("../src/core/contracts/graph.ts");
+// The session-deletion section reaches the server stores too; a static import
+// anywhere in this file would still load config.ts before the seam is set.
+const { deleteChatTraces, deleteNodeTraces } = await import("../src/core/graph-deletion.ts");
+const { deleteChatSession, sessionCoverage } = await import("../src/server/chats.ts");
+const { rememberTurnFailure, settledTurnResponse } = await import("../src/server/turn-runs.ts");
+const { beginTurn, endTurn } = await import("../src/server/turn-liveness.ts");
+const { jobStore } = await import("../src/store/jobs.ts");
+const { deleteGraphNode, graphRevision } = await import("../src/server/graph.ts");
 
 /** The wired fs adapters, exactly what src/server/stores.ts passes in production. */
 const graphDeps = { chatStore, graphStore } as const satisfies GraphDeps;
@@ -43,35 +61,12 @@ function sessionSource(chatId: string): { foldedAt: string } {
 
 // ─── ledger isolation (backup-and-clear of data/graph/*.jsonl) ──────────────
 
-const LEDGER_PATHS = [...Object.values(LEDGER_FILES), SOURCES_FILE];
-const backups: Array<{ file: string; bak: string }> = [];
 const createdChats: string[] = [];
 
 fs.mkdirSync(PATHS.graph, { recursive: true });
-for (const file of LEDGER_PATHS) {
-	if (fs.existsSync(file)) {
-		const bak = `${file}.w5test.bak`;
-		fs.renameSync(file, bak);
-		backups.push({ file, bak });
-	}
-}
 
 after(() => {
-	for (const file of LEDGER_PATHS) {
-		try {
-			fs.unlinkSync(file);
-		} catch {
-			/* nothing was written here */
-		}
-	}
-	for (const { file, bak } of backups) fs.renameSync(bak, file);
-	for (const id of createdChats) {
-		try {
-			fs.unlinkSync(`${PATHS.chats}/${id}.json`);
-		} catch {
-			/* already gone */
-		}
-	}
+	fs.rmSync(TMP_DATA, { recursive: true, force: true });
 });
 
 // ─── fixture builders ────────────────────────────────────────────────────────
@@ -753,17 +748,6 @@ describe("graph ledger store", () => {
 });
 
 // ─── session deletion (wave 6 — the first destructive ledger operation) ─────
-
-import { deleteChatTraces, type ChatDeletionStats } from "../src/core/graph-deletion.ts";
-import { deleteChatSession, sessionCoverage } from "../src/server/chats.ts";
-import { rememberTurnFailure, settledTurnResponse } from "../src/server/turn-runs.ts";
-import { beginTurn, endTurn } from "../src/server/turn-liveness.ts";
-import { jobStore } from "../src/store/jobs.ts";
-import {
-	deleteNodeTraces,
-	type NodeDeletionStats,
-} from "../src/core/graph-deletion.ts";
-import { deleteGraphNode, graphRevision } from "../src/server/graph.ts";
 
 describe("session deletion (deleteChatTraces + deleteChatSession, wave 6)", () => {
 	/** Two-session scenario: dA creates the shared node X + the orphan Y and
