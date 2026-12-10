@@ -181,6 +181,81 @@ every file the migration touched (all runtime imports now follow the seam,
 - other test files outside the migration may still leak — sweep the suite
   for static imports that resolve `config.ts` before the env seam.
 
+## 8. Fork audit — where the retirement wave left seams (2026-12-10)
+
+An audit scoped to what THIS fork added or changed (diffed against upstream
+`e672f28e`, the commit `59a0deb1` merged): 227 modified files, 30 new, 31
+Markdown files. Everything below is the fork's own, not upstream's.
+
+**A. The policy overlay drops the thinking level, so standard mode runs
+`medium`.** `src/server/ignoro-auth.ts:58` writes
+`STANDARD_IGNORO_SLOT_DEFAULTS` with `thinkingLevel: "low"`
+(`src/core/settings.ts:55`), but `withPolicyModel`
+(`src/core/model-policy.ts:96-104`) rebuilds every slot as bare
+`{provider, id}` — no `thinkingLevel`, no `cacheRetention`. Resolution finds no
+level and `src/agent/models.ts:148` takes the first `DEFAULT_THINKING_ORDER`
+entry the model supports: medium. So every standard-mode turn spends more
+reasoning tokens than the connect default intends, and the level half of
+`STANDARD_IGNORO_SLOT_DEFAULTS` never reaches the engine.
+**Owner ruling 2026-12-10:** the level is the SITE's decision. The proxy will
+serve per-role model + reasoning, and its dashboard gains an admin section to
+set both per role; the harness applies what it is told and never invents a
+level. **Fixing.**
+
+**B. The shipped flashcards core plugin still shows a model picker and a
+thinking picker.** `settings-dialog.tsx:278` keeps core plugins visible in
+standard mode, `plugins/flashcards/src/main.js:413-414` mounts
+`mountModelPicker` + `mountThinkingPicker`, and none of
+`components/plugin-model-picker.tsx`, `plugin-composer.tsx`,
+`plugin-ui-host.tsx` carries the `restricted` guard that
+`components/model-picker.tsx:274` has. The pick wins over the policy:
+`plugins/flashcards/src/backend.cjs:229` prefers the stored
+`settings.modelOverride` and only falls back to `catalog.slots.cheap`. So a
+standard-mode user can pin a non-policy model and a higher reasoning level for
+flashcards — what the overlay exists to prevent. (Catalog slots themselves are
+correct: `src/server/model-catalog.ts:134` reads `effectiveSettings()`.)
+
+**C. LearnHarness endpoints are live in shipped code.**
+`src/core/community-catalog.ts:1-3` carries
+`https://learnharness.ai/community-plugins.json`, the upstream security
+advisories URL and an `awesome-learnharness` credit list;
+`components/settings/community-plugin-browser.tsx:201` links an upstream
+README-licences file. Nothing fires at startup — the fetch lives behind
+`communityPluginCatalog.list` (`src/server/community-plugin-catalog.ts:48`),
+reachable only from the Community-plugins section that standard mode hides. But
+dev builds keep that section, and §4 above plans to unhide it, at which point
+first Browse contacts upstream. The contract forbids exactly that.
+
+**D. Onboarding docs route users into screens standard mode deleted.**
+`README.md:16,27` and `docs/getting-started.md:34` point at
+**Settings → Providers**; `docs/custom-providers.md:7,11` at
+**Providers → + Add a provider** with Strong/Cheap/Vision; `docs/claude-code.md:9`
+likewise. `settings-dialog.tsx:87,276` removes the section under `restricted`.
+`docs/getting-started.md:13` already calls the same features "Development
+builds only", so the file contradicts its line 34.
+
+**E. Smaller doc/logic mismatches, all checkable one-liners.** Credits vs
+dollars (`getting-started.md:82`, `compaction-accounting.md:46` say dollars; the
+app renders wallet credits — `components/usage-format.ts:16-22`);
+`architecture.md:174` "sessions retain explicit choices" vs the pin being
+ignored (`settings-resolution.ts:133`); `desktop-release.md:15`
+`learnharness.desktop` vs `package.json` `ignoro.desktop`; `desktop-release.md:112`
+relies on `notify-website.yml`, which this fork deleted; `i18n-todo.md:255` says
+push tag `v<version>`, the bare form AGENTS.md forbids; `release-todo.md:89`
+"no Ignoro build is installed" vs §5 here describing the installed AppImage.
+
+**F. AGENTS.md's own debrand exemption list vs the no-pointers rule — owner
+call, not a bug.** `AGENTS.md:135-138` deliberately keeps
+`learnharness-plugin-api`, the `x-learnharness-*` headers and
+`skills/learnharness-plugins/`, and the docs then teach plugin authors to
+`import … from "learnharness-plugin-api"` (`docs/plugin-authoring.md:106-107`).
+Whether a package name is a "link pointing a user at LearnHarness" is a policy
+question for the owner.
+
+Method note: the earlier slim-down inventory (8 unused dependencies, 6 orphaned
+`docs/assets` images, 23 app-only dead exports, 33 unused i18n keys, 6
+unreferenced scripts) is approved by nobody yet and stays parked.
+
 ## Not our problem
 
 The pull requests that appear in GitHub's UI from time to time belong to
