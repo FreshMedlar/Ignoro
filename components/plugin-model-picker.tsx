@@ -10,6 +10,7 @@ import { MenuShell } from "@/components/menu-shell";
 import { useInteractionLayers } from "@/components/interaction-layers";
 import { isInputShortcutScopeEligible } from "@/components/plugin-input-focus";
 import { prettyModel } from "@/components/usage-format";
+import { STANDARD_USER_SETTINGS } from "@/src/core";
 import { useT } from "@/components/i18n";
 import { THINKING_LABEL } from "@/components/thinking-default";
 import { claimPluginInputFocus } from "@/components/plugin-dictation";
@@ -52,6 +53,10 @@ export function PluginModelPicker({ value, onChange, disabled, onError, commandR
 		const off = root.current ? claimPluginInputFocus(root.current, { cycleModel: invoke }) : undefined;
 		return () => { off?.(); if (commandRef) commandRef.current = null; };
 	});
+	// Standard mode has no model surface anywhere (AGENTS.md → *Server-steered
+	// models*), so a plugin cannot reintroduce one — same guard, same reason, as
+	// the app's own picker. Dev builds keep the picker.
+	if (STANDARD_USER_SETTINGS) return null;
 	return <div ref={root} className="relative inline-flex" data-plugin-model-picker="">
 		<ModelPickerPill disabled={disabled} aria-label={t("picker.modelSelectorAria")} aria-expanded={open} onClick={() => { if (open) close(); else invoke(); }}>
 			{value ? prettyModel(value.id) : "—"}
@@ -94,6 +99,7 @@ export function PluginThinkingPicker({ model, value, onChange, disabled, onError
 		const off = root.current ? claimPluginInputFocus(root.current, { cycleThinking: cycle }) : undefined;
 		return () => { off?.(); if (commandRef) commandRef.current = null; };
 	});
+	if (STANDARD_USER_SETTINGS) return null;
 	return <div ref={root} className="relative inline-flex" data-plugin-thinking-picker="">
 		<ModelPickerPill disabled={disabled || !model} aria-label={t("picker.thinkingLabel")} aria-expanded={open} onClick={() => setOpen(!open)}>
 			{value === undefined ? "—" : THINKING_LABEL[value] ?? value}

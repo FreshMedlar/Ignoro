@@ -23,18 +23,15 @@ const reviewConfiguration = s => fingerprint({ retention: s.retention, learningS
 const fail = (message) => { throw new Error(message); };
 function requiredText(value, label) { if (typeof value !== 'string' || !value.trim()) fail(`${label} must not be blank.`); return value; }
 function validateSettings(patch, old) {
-  const allowed = new Set(['retention', 'learningSteps', 'relearningSteps', 'dayStart', 'chunkBudget', 'modelOverride', 'thinkingOverride']);
+  const allowed = new Set(['retention', 'learningSteps', 'relearningSteps', 'dayStart', 'chunkBudget']);
   for (const key of Object.keys(patch)) if (!allowed.has(key)) fail(`Unsupported setting: ${key}`);
   const s = { ...old, ...patch };
-  if (s.thinkingOverride === null) delete s.thinkingOverride;
   if (!Number.isFinite(s.retention) || s.retention < .7 || s.retention > .99) fail('Desired retention must be between 70% and 99%.');
   for (const key of ['learningSteps', 'relearningSteps']) {
     if (!Array.isArray(s[key]) || !s[key].length || s[key].some((v, i, a) => !Number.isSafeInteger(v) || v < 1 || v >= 1440 || (i > 0 && v <= a[i - 1]))) fail('Use nonempty, increasing whole-minute steps shorter than one day.');
   }
   if (!Number.isInteger(s.dayStart) || s.dayStart < 0 || s.dayStart > 23) fail('Study-day start must be a whole hour from 0 to 23.');
   if (!Number.isSafeInteger(s.chunkBudget) || s.chunkBudget < 1) fail('Input budget must be a positive safe whole number.');
-  if (s.modelOverride !== null && (!s.modelOverride || typeof s.modelOverride.provider !== 'string' || typeof s.modelOverride.id !== 'string')) fail('Invalid model override.');
-  if (s.thinkingOverride !== undefined && !['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'].includes(s.thinkingOverride)) fail('Invalid thinking level.');
   return s;
 }
 function validateResult(result, context) {
@@ -224,14 +221,17 @@ function activate(ctx) {
   ctx.cleanup(ctx.workers.register({ id: 'generate-file-facts-v1', instructions: fileGeneration.instructions, resultSchema: fileGeneration.resultSchema, validateResult: fileGeneration.validateResult }));
   reconcile();
 
-  async function resolveModel(settings) {
+  // The server decides: generation runs on the cheap slot of the policy the
+  // proxy publishes (AGENTS.md → *Server-steered models*). There is no
+  // per-plugin pin — a value stored by an older build is ignored.
+  async function resolveModel() {
     const catalog = await ctx.inference.catalog(); alive();
-    const pin = settings.modelOverride ? { model: settings.modelOverride } : catalog.slots?.cheap;
-    if (!pin?.model) fail('Configure the cheap model slot or choose a Flashcards model override.');
+    const pin = catalog.slots?.cheap;
+    if (!pin?.model) fail('The server has not configured a cheap model.');
     const entry = catalog.models.find(m => m.provider === pin.model.provider && m.id === pin.model.id);
-    if (!entry) fail('The selected model is unavailable. Choose a configured model.');
-    const thinkingLevel = settings.thinkingOverride ?? pin.thinkingLevel;
-    if (thinkingLevel && !entry.supportedLevels.includes(thinkingLevel)) fail('The selected thinking level is not supported by this model.');
+    if (!entry) fail('The cheap model is unavailable. Ask the server operator to check the model policy.');
+    const thinkingLevel = pin.thinkingLevel;
+    if (thinkingLevel && !entry.supportedLevels.includes(thinkingLevel)) fail('The cheap model does not support the reasoning level the server set for it.');
     return { spec: { ...pin.model, ...(thinkingLevel ? { thinkingLevel } : {}) }, entry };
   }
   function register(name, handler) { ctx.handle(name, (input = {}) => { alive(); if (!input || typeof input !== 'object' || Array.isArray(input)) fail('Invalid operation input.'); return handler(input); }); }
@@ -366,7 +366,7 @@ function activate(ctx) {
   register('preflight', async ({ propositionIds }) => {
     if (!Array.isArray(propositionIds) || propositionIds.some(id => typeof id !== 'string')) fail('Select proposition IDs.');
     if (activeBatch(store.get())) fail('A generation batch is already active.');
-    const resolved = await resolveModel(store.get().settings);
+    const resolved = await resolveModel();
     const state = store.get(), chunks = pack(graphNow(), propositionIds, state);
     const plans = chunks.map(input => ({ input, prompt: promptFor(input), tokens: estimate(input) }));
     const id = randomUUID();
@@ -386,7 +386,7 @@ function activate(ctx) {
     const previous = Object.values(state.fileSources ?? {}).find(source => source.fingerprint === file.fingerprint);
     if (previous) return { existingSourceId: previous.id, ...(state.decks.some(d => d.id === previous.deckId) ? { deckId: previous.deckId } : {}), name: previous.name };
     if (activeBatch(state)) fail('A generation batch is already active.');
-    const resolved = await resolveModel(state.settings);
+    const resolved = await resolveModel();
     const latest = store.get(), concurrent = Object.values(latest.fileSources ?? {}).find(source => source.fingerprint === file.fingerprint);
     if (concurrent) return { existingSourceId: concurrent.id, ...(latest.decks.some(d => d.id === concurrent.deckId) ? { deckId: concurrent.deckId } : {}), name: concurrent.name };
     if (activeBatch(latest)) fail('A generation batch is already active.');
@@ -409,7 +409,7 @@ function activate(ctx) {
     if (!ranges.length) fail('No failed file chunks remain to retry.');
     const source = fileSource(state, batch.sourceId), file = fileGeneration.validateFileInput({ name: source.name, markdown: store.readSource(source.id) });
     if (file.fingerprint !== source.fingerprint) fail('The saved file source changed. Retry was not started.');
-    const resolved = await resolveModel(state.settings);
+    const resolved = await resolveModel();
     return rememberFilePlan(file, resolved, state, source, ranges, batch.id);
   });
   register('start-generation', async ({ preflightId, requestId }) => {
@@ -417,7 +417,7 @@ function activate(ctx) {
     const previous = store.get().batches.find(b => b.requestId === requestId);
     if (previous) { if (previous.preflightId !== preflightId) fail('This request ID was already used for different work.'); return view(); }
     const plan = preflights.get(preflightId) ?? fail('The generation plan expired. Run preflight again.');
-    const resolved = await resolveModel(store.get().settings);
+    const resolved = await resolveModel();
     const accepted = store.get().batches.find(b => b.requestId === requestId);
     if (accepted) { if (accepted.preflightId !== preflightId) fail('This request ID was already used for different work.'); return view(); }
     if (plan.revision !== store.get().revision || plan.settingsHash !== fingerprint(store.get().settings) || fingerprint(plan.model) !== fingerprint(resolved.spec)) fail('The library or model changed. Run preflight again.');

@@ -44,11 +44,17 @@ function migrate(state) {
     if (!state.pendingSourceRemovals.includes(source.id)) state.pendingSourceRemovals.push(source.id);
     changed = true;
   }
+  // The per-plugin model pin is gone: the server's policy picks the model, so
+  // a stored override from an older build must not linger in settings.
+  for (const key of ['modelOverride', 'thinkingOverride']) if (Object.hasOwn(state.settings ?? {}, key)) {
+    delete state.settings[key];
+    changed = true;
+  }
   // Ratings/timing/schedule snapshots suffice for statistics and retry receipts.
   for (const r of state.reviews) for (const key of ['question', 'answer']) if (Object.hasOwn(r, key)) { delete r[key]; changed = true; }
   return changed;
 }
-const defaults = () => ({ retention: 0.9, learningSteps: [1, 10], relearningSteps: [10], dayStart: 4, fuzz: false, chunkBudget: 4000, modelOverride: null });
+const defaults = () => ({ retention: 0.9, learningSteps: [1, 10], relearningSteps: [10], dayStart: 4, fuzz: false, chunkBudget: 4000 });
 function openStore(directory) {
   fs.mkdirSync(directory, { recursive: true });
   const file = path.join(directory, 'flashcards.json');

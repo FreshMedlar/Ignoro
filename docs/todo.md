@@ -123,11 +123,18 @@ without a redeploy, and tests.
    model-surface work, the connect-callback fix (`9f9426e2`) AND the
    conversation-pin ruling (`136dc0c4`), so the first published release
    should be re-versioned (`0.8.0-ignoro.2`) — owner call.
-6. **Open item, plugin surfaces.** `components/plugin-model-picker.tsx` still
-   renders model and thinking pickers when a plugin asks for one, and plugin UI
-   is out of the localization/standard-mode scope by owner ruling. If plugin
-   pickers are reachable in standard mode, model names leak there; decide
-   whether to hide those too.
+6. **Done 2026-12-10 — plugin surfaces carry no model.** The owner's ruling:
+   a plugin may not show or pick a model, and flashcards runs the server's
+   cheap slot. `PluginModelPicker`/`PluginThinkingPicker`
+   (`components/plugin-model-picker.tsx`) now return nothing under
+   `STANDARD_USER_SETTINGS`, exactly like `components/model-picker.tsx:274`, so
+   no plugin can reintroduce the surface (dev builds keep the pickers). The
+   flashcards per-plugin pin is deleted outright — `modelOverride`/
+   `thinkingOverride` left the settings vocabulary and the schema, a stored pin
+   from an older build is stripped when the store opens (`store.cjs` migrate),
+   and `resolveModel` reads only `catalog.slots.cheap`. Its settings page keeps
+   the five study rows and nothing else: no slot toggle, no pickers, no catalog
+   fetch.
 
 ## 4. Italian for the surfaces the upstream merge brought
 
@@ -256,21 +263,12 @@ pair is pinned in `tests/ignoro-provider.test.ts`. Side effect worth knowing:
 `max_tokens` is now actually APPLIED on DeepSeek direct, where the renamed field
 had been silently dropped.
 
-**B. The shipped flashcards core plugin still shows a model picker and a
-thinking picker.** `settings-dialog.tsx:278` keeps core plugins visible in
-standard mode, `plugins/flashcards/src/main.js:413-414` mounts
-`mountModelPicker` + `mountThinkingPicker`, and none of
-`components/plugin-model-picker.tsx`, `plugin-composer.tsx`,
-`plugin-ui-host.tsx` carries the `restricted` guard that
-`components/model-picker.tsx:274` has. The pick wins over the policy:
-`plugins/flashcards/src/backend.cjs:229` prefers the stored
-`settings.modelOverride` and only falls back to `catalog.slots.cheap`. So a
-standard-mode user can pin a non-policy model and a higher reasoning level for
-flashcards — what the overlay exists to prevent. (Catalog slots themselves are
-correct: `src/server/model-catalog.ts:134` reads `effectiveSettings()`.)
-Already an open item as §3 item 6; what this audit adds is that the picker's
-stored override OUTRANKS the policy (`backend.cjs:229`), so the control is not
-merely visible — it is authoritative for that plugin's model calls.
+**B. The shipped flashcards core plugin no longer shows a model surface.**
+Resolved 2026-12-10 (§3 item 6 has the detail): the host pickers are gated on
+`STANDARD_USER_SETTINGS`, and the plugin's own pin — which used to OUTRANK the
+policy at `backend.cjs:229` — is deleted, with stored pins stripped on open.
+Generation reads `catalog.slots.cheap` only, so the cheap slot in the site's
+Models tab is the one and only choice.
 
 **C. LearnHarness endpoints are live in shipped code.**
 `src/core/community-catalog.ts:1-3` carries

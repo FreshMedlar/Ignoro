@@ -24,6 +24,8 @@ function workerService() {
     if (terminal(task)) for (const done of [...(waiters.get(task.id) ?? [])]) done();
   };
   const service = {
+    // The model each worker was started with, for tests that pin the server's choice.
+    models: [],
     register(value) { definitions.set(value.id, value); return () => {}; },
     start(workerId, options) {
       assert.ok(definitions.has(workerId));
@@ -34,6 +36,7 @@ function workerService() {
       const prior = [...tasks.values()].find(task => task.requestId === options.requestId);
       if (prior) return structuredClone(prior);
       starts++;
+      service.models.push(structuredClone(options.model));
       const task = { id: randomUUID(), workerId, requestId: options.requestId, input: structuredClone(options.input), status: 'running', turns: 0, activity: 'waiting' };
       tasks.set(task.id, task);
       return structuredClone(task);
@@ -529,7 +532,7 @@ test('file retries cover only failed source spans with current settings and cann
   assert.equal(h.state().batch.status, 'partial'); assert.deepEqual(h.state().batch.failedChunkIds, [batch.chunks[0].id]); assert.deepEqual(h.state().batch.failedTargetIds, []);
   const accepted = h.state().propositions[0]; await h.grade({ propositionIds: [accepted.id] });
   const progress = h.state().propositions[0].schedule;
-  await h.call('save-settings', { chunkBudget: 150, thinkingOverride: 'low' });
+  await h.call('save-settings', { chunkBudget: 150 });
   const retry = await h.call('preflight-file-retry', { batchId: batch.id }); assert.equal(retry.kind, 'file'); assert.ok(retry.chunkCount > 1);
   await h.call('start-generation', { preflightId: retry.id, requestId: 'retry-failed-file' }); await flush();
   const retried = h.state().batch; assert.equal(retried.sourceId, batch.sourceId); assert.equal(retried.deckId, batch.deckId);
@@ -597,7 +600,7 @@ test('confirmation failures do not retain unaccepted file metadata; stale plans 
   fs.unlinkSync(path.join(h.directory, 'sources', `${batch.sourceId}.md`));
   await assert.rejects(h.call('preflight-file-retry', { batchId: batch.id }), /ENOENT/);
   const changed = await h.call('preflight-file', { name: 'changed.md', markdown: 'Changed text.' });
-  await h.call('save-settings', { thinkingOverride: 'low' });
+  await h.call('save-settings', { chunkBudget: 5000 });
   await assert.rejects(h.call('start-generation', { preflightId: changed.id, requestId: 'stale-file-plan' }), /changed/);
   assert.equal(h.workers.starts, 1);
 });
@@ -616,13 +619,11 @@ test('legacy graph records lacking origin or batch kind retain progress, graph a
   assert.deepEqual(h.disk().propositions.p1.schedule, legacy.propositions.p1.schedule);
 });
 
-test('clearing overrides follows cheap configuration and unrelated generation settings do not stale reviews', async t => {
+test('unrelated generation settings do not stale reviews', async t => {
   const h = harness(t);
   await h.generate(cards('p1', 'A cue'));
   const { ticket } = await h.call('next-review');
-  await h.call('save-settings', { thinkingOverride: 'low' });
-  await h.call('save-settings', { modelOverride: null, thinkingOverride: null, chunkBudget: 5000 });
-  assert.equal(Object.hasOwn(h.state().settings, 'thinkingOverride'), false);
+  await h.call('save-settings', { chunkBudget: 5000 });
   await h.call('reveal-review', { ticketId: ticket.id });
   await h.call('rate-review', { ticketId: ticket.id, rating: 4, requestId: 'stable-rating' });
   await assert.rejects(h.call('rate-review', { ticketId: ticket.id, rating: 1, requestId: 'stable-rating' }), /different work/);
@@ -1200,6 +1201,26 @@ test('restart reconciles accepted durable results exactly once and never replays
   assert.equal(h.workers.starts, 2);
 });
 
+test('a model pin from an older build is dropped on open and never reaches the worker', async t => {
+  const h = harness(t);
+  const file = path.join(h.directory, 'flashcards.json');
+  fs.writeFileSync(file, JSON.stringify({
+    version: 1, revision: 0,
+    settings: { retention: 0.9, learningSteps: [1, 10], relearningSteps: [10], dayStart: 4, fuzz: false, chunkBudget: 4000,
+      modelOverride: { provider: 'mock', id: 'expensive' }, thinkingOverride: 'max' },
+    decks: [], propositions: {}, reviews: [], batches: [],
+  }));
+  h.activate();
+  assert.equal(Object.hasOwn(h.state().settings, 'modelOverride'), false, 'the pin is gone from the store');
+  assert.equal(Object.hasOwn(h.state().settings, 'thinkingOverride'), false);
+  assert.equal(Object.hasOwn(h.disk().settings, 'modelOverride'), false, 'and it is rewritten away, not just hidden');
+  const plan = await h.call('preflight', { propositionIds: ['p1'] });
+  assert.equal(plan.modelLabel, 'Mock cheap', 'the server cheap slot decides the model');
+  await h.start(['p1']);
+  assert.equal(h.workers.service.models.at(-1).id, 'cheap', 'the worker runs the cheap slot, not the stored pin');
+  assert.equal(h.workers.service.models.at(-1).thinkingLevel, 'off');
+});
+
 test('settings validate atomically and model resolution fails explicitly without a configured slot', async t => {
   const h = harness(t);
   const before = h.state();
@@ -1209,7 +1230,7 @@ test('settings validate atomically and model resolution fails explicitly without
     assert.deepEqual(h.state(), before);
   }
   h.catalog.slots = {};
-  await assert.rejects(h.call('preflight', { propositionIds: ['p1'] }), /Configure the cheap model slot/);
+  await assert.rejects(h.call('preflight', { propositionIds: ['p1'] }), /has not configured a cheap model/);
   assert.equal(h.workers.starts, 0);
   assert.deepEqual(h.state().propositions, []);
 });

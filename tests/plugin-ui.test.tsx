@@ -439,7 +439,11 @@ describe("controlled plugin UI", () => {
 		for (const token of ["rounded-2xl", "border", "bg-card", "shadow-lg"]) assert.ok(frame.classList.contains(token), token);
 		assert.ok(frame.querySelector('[data-testid="composer"]'));
 		assert.equal(frame.querySelector("[data-testid=plugin-dictation-control], [data-plugin-model-picker], [data-plugin-thinking-picker]"), null);
-		for (const selector of ["[data-testid=plugin-dictation-control]", "[data-plugin-model-picker]", "[data-plugin-thinking-picker]"]) assert.ok(controls.querySelector(selector), selector);
+		// Standard mode has no model surface anywhere, so the host pickers render
+		// nothing even though the plugin asked for them (AGENTS.md → *Server-steered
+		// models*); dictation is not a model control and stays.
+		assert.ok(controls.querySelector("[data-testid=plugin-dictation-control]"));
+		assert.equal(controls.querySelector("[data-plugin-model-picker], [data-plugin-thinking-picker]"), null);
 		for (const token of ["font-ui", "text-xs", "text-muted-foreground", "pt-2"]) assert.ok(controls.classList.contains(token), token);
 		assert.equal(controls.querySelector('[data-testid="composer"]'), null);
 		assert.ok(document.querySelector('button[aria-label="Send"]')!.hasAttribute("disabled"));
