@@ -154,6 +154,12 @@ jobs:
             npx electron-builder ${{ matrix.builder_args }} --publish always -c.forceCodeSigning=true
           else
             echo "::warning::Apple signing secrets not configured — publishing an unsigned, non-notarized macOS build."
+            # An absent secret still arrives as an EMPTY env var, and
+            # electron-builder accepts "" as a certificate path: getCscLink()
+            # skips only null/undefined, so resolveCscLinkPath("") resolves to
+            # the project dir and importCertificate dies with "… not a file"
+            # (docs/todo.md §1). Unset them so this branch really is unsigned.
+            unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
             export CSC_IDENTITY_AUTO_DISCOVERY=false
             npx electron-builder ${{ matrix.builder_args }} --publish always -c.mac.notarize=false
           fi
