@@ -86,14 +86,15 @@ not meaningful.
 original LearnHarness app and its `~/.config/LearnHarness` stay untouched — see
 AGENTS.md.
 
-## 4. Next upstream sync
+## 4. Upstream sync — only when the owner asks
 
-**Cadence.** Sync per upstream release tag, one week after it: upstream tags a
-release, we wait seven days so the immediate regressions surface upstream, then
-merge *that tag*. Never merge per commit — the cost of a sync is the conflict
-set plus the de-brand pass plus one verification run, not the commit count. The
-single exception is one urgent fix, which gets `git cherry-pick -x` and the same
-pass and checks, and the next bulk merge recognises as already applied.
+The owner decides when a sync happens and says so; do not schedule one, and do
+not read a `git fetch upstream` as a prompt to merge. The procedure — merge the
+tag, resolve for meaning, run the de-brand pass, regenerate, run the checks —
+lives in AGENTS.md, which also records the owner's cadence (per upstream release
+tag, a week after it) and the one exception (a single urgent fix, cherry-picked).
+
+What follows is reference for that request, not work waiting to be done.
 
 **State 2026-12-10.** `upstream/main` at `a37193d6` is merged *ahead of a tag*,
 because upstream has tagged nothing since `v0.8.0` (2026-12-05), which
@@ -149,60 +150,67 @@ one upstream test needed a standard-mode fallback (see the traps below).
   reason; a guide naming the original app gets rewritten into a false sentence.
   See `scripts/rebrand/README.md`.
 
-## 5. Test-isolation leakage into the dev data dir
+## 5. Some tests wrote their data into the developer's data folder
 
-**Mechanism.** `config.ts:20` reads `LH_DATA_DIR` once, at module load, to set
-`DATA_ROOT`. A test that *statically* imports a store or server module gets that
-import hoisted above any later `process.env.LH_DATA_DIR = …` assignment, so the
-seam is stale by the time the module reads it and every write lands in the
-repo-root `data/` — the developer's real data dir — instead of the test's
-scratch directory. The discipline that avoids it is written at the top of
-`tests/chat-birth-stamp.test.ts`: set the seam **before** the first import that
-transitively loads `config.ts`, and reach every app module after it through
-`await import()`.
+**The short version.** Tests are supposed to write into a throwaway folder. Some
+wrote into the same folder you do: the repo's `data/`. Their fake chats and jobs
+are still in there, mixed with your real ones, and a settings file a test wrote
+is what the dev app now reads at startup.
 
-**What is in there now (2026-12-10).** `data/chats` holds 877 files, `data/jobs`
-510, and there is a test-written `data/settings.json`. Fixture and real chats are
-mixed in that tree; earlier records put the fixture share at ~850 chats.
+**Why it happened.** The app decides where data lives once, when `config.ts`
+loads, by reading the `LH_DATA_DIR` environment variable. A test can only point
+that at a temporary folder if it sets the variable *before* anything loads
+`config.ts`. Some tests loaded the app's code first and set the variable
+afterwards, so the app had already picked `data/` — and the test's writes went
+there. No test failed: it looked normal, it just wrote to the wrong place.
 
-**a) Clean up the leaked artifacts — carefully.** Match, never bulk-delete: the
-dev's own chats live in the same directory. The usable tell is the model id the
-record carries — fixture-side ids are the ones the suite hard-codes
-(`claude-fable-5`, `faux-1`, `unknown:unpriced`, `test`, and the
-`github-copilot-subscription/…` prefix), while a genuine chat from this build
-carries the proxy's `deepseek-…` id. Review a directory listing against those,
-keep a copy of anything ambiguous, and never run a wildcard delete over `data/`.
+**What is left behind (2026-12-10).** 877 files in `data/chats`, 510 in
+`data/jobs`, and `data/settings.json`, which currently pins the strong slot to
+`github-copilot-subscription/claude-fable-5` — a model nobody here chose. That
+record being there means `npm run dev` can start up carrying a test's settings.
 
-**b) Sweep the rest of the suite for the same hole.** The smell is a *static*
-import of `config.ts`, `src/store/*` or `src/server/*` in a test that also sets
-`LH_DATA_DIR`. Cheap audit: list the tests that mention the seam
-(`git grep -l LH_DATA_DIR -- 'tests/*.ts'`) and check each one's import list; the
-fix is the migration's pattern, not a per-test workaround — the env assignment
-first, every config-loading import behind `await import()`.
+**a) Delete the test leftovers — carefully.** Your real chats sit in the same
+directory, so never wildcard-delete. Sort by the model name inside each chat:
+test leftovers carry ids that only the suite uses (`claude-fable-5`, `faux-1`,
+`test`, `unknown:unpriced`, the `github-copilot-subscription/…` prefix) while a
+real chat from this build carries the proxy's `deepseek-…`. Copy anything
+ambiguous aside before removing it.
+
+**b) Find the other tests with the same mistake.** A test is wrong if it sets
+`LH_DATA_DIR` but also *statically* imports `config.ts`, `src/store/*` or
+`src/server/*` — those imports run before the variable is set. To audit:
+`git grep -l LH_DATA_DIR -- 'tests/*.ts'`, then in each file check whether those
+imports are static or reached through `await import()` afterwards. The fix is
+the pattern at the top of `tests/chat-birth-stamp.test.ts`: set the variable
+first, then import the app dynamically.
 
 ## 6. Fork audit — one question left for the owner
 
-**F. Does teaching `learnharness-plugin-api` count as a pointer at upstream?**
-`AGENTS.md` deliberately keeps that package name, the `x-learnharness-*` headers
-and `skills/learnharness-plugins/`. What is at stake is narrower than it looks:
-`scripts/build-plugin-types.mjs:27` emits a private, type-only package by that
-name, plugins depend on it as `file:./.sdk`, and `docs/plugin-authoring.md`
-teaches authors to write `import type { PluginFrontendContext } from
-"learnharness-plugin-api"` — as does `docs/plugin-api/README.md`. Nothing is
-fetched and no request leaves the machine, so the only thing travelling is a
-name an author types into their own source.
+**Where it sits:** not the community catalogue. Browse, its feed and the 503 in
+this build are finding C, which is closed. This is the **plugin authoring**
+surface: the name plugin authors write in their own TypeScript to get the type
+definitions.
 
-The question is whether that name is a "link pointing a user at LearnHarness".
+**F. Does teaching `learnharness-plugin-api` count as a pointer at upstream?**
+`scripts/build-plugin-types.mjs:27` emits a private, type-only package by that
+name; the four TypeScript plugins here (`coding-questions`, `drawing-pad`,
+`rich-code-blocks`, `ui-showcase`) depend on it as `"file:.sdk"`, and
+`docs/plugin-authoring.md` teaches authors to write `import type { … } from
+"learnharness-plugin-api"`, as does `docs/plugin-api/README.md`. The package is
+never fetched and makes no request: nothing travels but a name an author types.
+Someone meets it only by authoring a plugin — the app's own users never see it,
+and the authoring kit is a download from a settings section standard mode hides.
+
 The consequences of each answer:
 
-- **Keep it.** Zero work, and the exemption already covers it. This is the only
-  upstream identifier a plugin author sees while writing code.
+- **Keep it.** Zero work, and `AGENTS.md` already exempts the identifier. It is
+  the one upstream name that reaches a developer's own source file.
 - **Rename to `ignoro-plugin-api`.** The generator, every plugin's
-  `package.json` and lockfile, the guides and the extracted authoring zip move
-  together, and any plugin written against the current name breaks unless the
-  SDK keeps a second entry name as a compatibility alias.
-- **Keep the name, stop teaching it.** Doc-only, but it removes the type path
-  authors need and leaves them importing undocumented.
+  `package.json` and lockfile, the guides and the authoring zip move together,
+  and a plugin already written against the old name breaks unless the SDK keeps
+  a second entry name as an alias.
+- **Keep the name, stop teaching it.** Doc-only, but then authors simply see it
+  in the lockfile without documentation.
 
 Findings A–E are fixed and G is ruled; their evidence is in git history and in
 `scripts/rebrand/README.md`.
