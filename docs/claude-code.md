@@ -1,5 +1,9 @@
 # Claude Code
 
+**Development builds only.** The opt-in below lives in the Providers section, which a
+standard build does not show; there the service decides which model runs. This page
+documents the developer build.
+
 Ignoro can use an externally installed **Claude Code CLI** as a model provider. This is separate from the Anthropic API and built-in subscription connections. The CLI owns authentication, routing, model access, and billing; Ignoro does **not** guarantee subscription-only use.
 
 ## Set up

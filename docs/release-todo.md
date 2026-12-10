@@ -86,8 +86,9 @@ windows/linux assets are untouched.
    (`.github/workflows/release.yml` records why `macos-26` is pinned).
 
 While the mac job is unresolved the workflow fails and `Verify draft release`
-never runs, so no release can be published — this is also why no Ignoro build
-is installed on the owner's machine.
+never runs, so no release can be published. A locally built Linux AppImage is
+installed on the owner's machine in the meantime (see `docs/todo.md` §5), so
+"no published release" must not be read as "no Ignoro build exists here".
 
 ## 3. Official macOS releases (signing + notarization)
 

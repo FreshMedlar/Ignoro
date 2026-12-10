@@ -1,5 +1,10 @@
 # Custom and local models
 
+**Development builds only.** Standard builds have no Providers section: the
+model policy the Ignoro token service publishes decides every model, including the
+Strong/Cheap/Vision slots, so nothing on this page is reachable in a shipped app.
+It documents the developer build, where the provider list and this endpoint editor exist.
+
 Ignoro supports **one custom OpenAI-compatible endpoint with multiple models**, including a local model server. The setup/UI builds on PR #62 by Daniel Buckner and Abhishek Thakur. Pi handles inference, message conversion, tools, streaming, and reasoning effort. [Claude Code](claude-code.md) is a separate provider.
 
 ## Connect

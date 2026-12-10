@@ -13,7 +13,7 @@ Ignoro uses AI agents to map what you already understand, plan a dependency path
 
 ## Getting started (with the Ignoro proxy)
 
-Ignoro connects to the separate Ignoro OpenAI-compatible token proxy service (the hosted billing service, `https://api.magistro.education/v1`, by default), or to any custom/BYOK provider you configure in **Settings → Providers**.
+Ignoro connects to the separate Ignoro OpenAI-compatible token proxy service (the hosted billing service, `https://api.magistro.education/v1`, by default) and makes no model settings of its own: the service decides which model runs and tells the app at startup. There is no provider list, no key editor and no model picker to configure.
 
 ### Local development
 
@@ -24,7 +24,7 @@ npm run dev        # http://localhost:3000
 npm test           # offline test suite
 ```
 
-To connect to your local Ignoro proxy, set your personal API token in `.env.local` (never commit secrets) or configure it in **Settings → Providers → Custom endpoint** (`http://localhost:8000/v1`):
+To connect a source checkout to your local Ignoro proxy, set your personal API token and the base URL in `.env.local` (never commit secrets) — that file is the developer seam, since the app itself has no provider screen:
 
 ```bash
 IGNORO_API_BASE_URL=http://localhost:8000/v1

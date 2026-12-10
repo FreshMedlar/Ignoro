@@ -283,23 +283,25 @@ The `community-plugin-credit` line and both reporting links left the UI; the
 plugin's own Source/Plugin bugs links remain. Nothing else in `src/`,
 `components/` or `app/` carries an upstream URL.
 
-**D. Onboarding docs route users into screens standard mode deleted.**
-`README.md:16,27` and `docs/getting-started.md:34` point at
-**Settings → Providers**; `docs/custom-providers.md:7,11` at
-**Providers → + Add a provider** with Strong/Cheap/Vision; `docs/claude-code.md:9`
-likewise. `settings-dialog.tsx:87,276` removes the section under `restricted`.
-`docs/getting-started.md:13` already calls the same features "Development
-builds only", so the file contradicts its line 34.
+**D. Onboarding docs no longer route users into deleted screens.** Fixed
+2026-12-10. `README.md:16,27` now describes the shipped app (the proxy, with
+`.env.local` as the developer seam) instead of pointing at **Settings →
+Providers**; `docs/custom-providers.md` and `docs/claude-code.md` open with a
+"Development builds only" banner, because the provider list, the endpoint
+editor, the external-CLI opt-in and the dictation engine choice all sit in a
+section `settings-dialog.tsx` removes under `restricted`;
+`docs/getting-started.md`'s Dictation paragraph says the same. A reader no
+longer follows a path that ends in a wall.
 
-**E. Smaller doc/logic mismatches, all checkable one-liners.** Credits vs
-dollars (`getting-started.md:82`, `compaction-accounting.md:46` say dollars; the
-app renders wallet credits — `components/usage-format.ts:16-22`);
-`architecture.md:174` "sessions retain explicit choices" vs the pin being
-ignored (`settings-resolution.ts:133`); `desktop-release.md:15`
-`learnharness.desktop` vs `package.json` `ignoro.desktop`; `desktop-release.md:112`
-relies on `notify-website.yml`, which this fork deleted; `i18n-todo.md:255` says
-push tag `v<version>`, the bare form AGENTS.md forbids; `release-todo.md:89`
-"no Ignoro build is installed" vs §5 here describing the installed AppImage.
+**E. Doc/logic mismatches corrected.** Fixed 2026-12-10: the two spending
+passages (`getting-started.md`, `compaction-accounting.md`) now say wallet
+credits, matching `CREDITS_PER_USD`, with upstream USD named as an internal
+step and unpriced turns described as "—" rather than a dollar or a zero;
+`architecture.md` states that a standard-mode session pin is ignored
+(`settings-resolution.ts:133`); `desktop-release.md` names `ignoro.desktop` and
+no longer documents the deleted `notify-website.yml`; `release-todo.md` no
+longer claims no Ignoro build is installed. The seventh item — `i18n-todo.md`'s
+`v<version>` tag form — was already correct and needed nothing.
 
 **F. AGENTS.md's own debrand exemption list vs the no-pointers rule — owner
 call, not a bug.** `AGENTS.md:135-138` deliberately keeps

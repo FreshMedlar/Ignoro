@@ -31,7 +31,7 @@ Sessions are saved locally, including earlier messages when context is compacted
 
 ## Dictation
 
-Choose an engine under **Settings → Providers → Dictation**. Existing Deepgram setups continue to work without changing settings; otherwise choose an engine explicitly, even if you already have API keys for other services.
+The engine choice lives under **Settings → Providers → Dictation**, which is **development builds only**: a standard build has no Providers section, so dictation runs on whatever that build was configured with. Existing Deepgram setups continue to work without changing settings; in a development build choose an engine explicitly, even if you already have API keys for other services.
 
 | Engine | Setup and audio processing |
 | --- | --- |
@@ -79,6 +79,6 @@ API-key files sit beside `data`, not inside it. They are plaintext with restrict
 
 **Local storage does not mean local-only processing.** Configured models, subscription/CLI services, web research, and dictation can receive content. A local custom model is a separate setup choice, not an offline guarantee for other enabled services.
 
-Click the context/cost row beneath the composer for Session stats. Dollar figures estimate known API costs; subscription, CLI, and custom-endpoint usage are not treated as free. See [context, caching, and costs](compaction-accounting.md) for the details.
+Click the context/cost row beneath the composer for Session stats. Figures there are wallet credits — the app's estimate of what a turn drew from your Ignoro wallet, converted from upstream rates at the proxy's own credit rate; subscription, CLI, and custom-endpoint usage are not treated as free. See [context, caching, and costs](compaction-accounting.md) for the details.
 
 Packaged apps support updates under **Settings → General**. Development builds do not run the updater. Report problems through [GitHub Issues](https://github.com/FreshMedlar/Ignoro/issues), with reproduction steps and the app/OS version rather than private learning records or keys.
