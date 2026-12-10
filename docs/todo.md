@@ -21,10 +21,15 @@ published.
   48180983005): gates green, draft created, windows and linux packaged and
   uploaded (6 of 11 assets). Mac lost the queue twice — the first attempt plus
   one `rerun --failed` — so the owner stopped the retry loop for the night.
-- **Next: restart the retry loop** (owner plan: tomorrow). The exact commands
-  are §2 of [release-todo.md](release-todo.md); in short, re-run only the
-  failed mac job every ~20 minutes — the tag and draft already exist and
-  nothing is re-pushed — until a runner picks it up.
+- **2026-12-09/10:** the pushes to `main` since the launch (connect flow,
+  credits display, model-surface retirement) each reddened the CI badge the
+  same way — `Standalone (mac-arm64)` lost the same lottery with the same
+  annotation; every real gate stayed green.
+- **2026-12-10: the retry loop is running again.** One `rerun --failed` is in
+  the queue and a 20-minute cron loop re-runs only the failed mac job each
+  time the lottery is lost — the tag and draft already exist and nothing is
+  re-pushed. The exact commands are §2 of
+  [release-todo.md](release-todo.md).
 - Once mac lands its 5 assets the draft holds 11, `Verify draft release` gates
   it automatically, and the human steps follow: review, write notes,
   **Publish**, then test-install an artifact.
@@ -57,7 +62,8 @@ seeds as offline fallback, unpriced for models without a published rate), the
 thinking control hidden in standard mode, and docs
 (`AGENTS.md`, `getting-started.md`, this file).
 
-**Built in `~/Projects/ignoro-billing`, uncommitted, undeployed** (116 pytest
+**Built in `~/Projects/ignoro-billing`, committed and pushed, undeployed**
+(commits `0beef93` + `e1fcb64`; 116 pytest
 green): `app/providers/subq.py` (SubQ Savant 1.4, `temperature` forced to 1,
 `reasoning_effort` mapped to low/high/max and omitted for off),
 `subq-savant-1.4` in `app/pricing.py` at ZERO credit rates (free preview, no
@@ -69,14 +75,15 @@ without a redeploy, and tests.
 
 **Left to do, in order:**
 
-1. **Commit and review both working trees.** Nothing is committed in either
-   repo. Both trees also carry unrelated in-flight edits that are the owner's,
-   not this work's: here the model-pill retirement wave
+1. **Done 2026-12-09/10 — both trees committed and pushed.** Here `6494379c`
+   carries the model-policy code plus the owner's model-pill retirement wave
    (`components/stats-bar.tsx`, `home.tsx`, `new-session.tsx`, `setup-cta.tsx`,
    `usage-format.ts`, the `picker.sessionModel` / `picker.strongTierFooter`
-   keys, and their tests), and in billing `app/routers/billing.py`,
-   `app/routers/referrals.py`, `static/index.html`, `tests/test_referrals.py`
-   plus the pack-description strings in `app/config.py`.
+   keys, and their tests); billing `0beef93` + `e1fcb64` carry the SubQ work
+   plus the owner's referral/pack edits (`app/routers/billing.py`,
+   `app/routers/referrals.py`, `static/index.html`, `tests/test_referrals.py`,
+   the pack-description strings in `app/config.py`). The owner's read-through
+   of those commits is still open.
 2. **Set `SUBQ_API_KEY` on the VPS, then deploy the proxy.** Without the key
    the catalog still lists `subq-savant-1.4` while no upstream can serve it, so
    every request 503s. Either set the key or run
