@@ -72,4 +72,8 @@ export { claudeCodeInstallationResponse } from "./claude-code.ts";
 export * from "./custom-provider.ts";
 export * from "./ignoro-provider.ts";
 export { beginIgnoroConnect, completeIgnoroConnect, ensureStandardIgnoroModels } from "./ignoro-auth.ts";
+// The connect callback is the one API route the external browser must reach:
+// it enforces the browser gate (host check) inside its handler, never the
+// desktop capability — the hosted dashboard redirects the user's browser here.
+export { browserAPIRefusal } from "./desktop-access.ts";
 export { customProviderGet, customProviderMutation } from "./custom-provider-http.ts";

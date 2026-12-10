@@ -1,4 +1,4 @@
-import { completeIgnoroConnect } from "@/src/server";
+import { browserAPIRefusal, completeIgnoroConnect } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +40,15 @@ function page(title: string, heading: string, body: string, ok: boolean): Respon
 }
 
 export async function GET(req: Request) {
+	// The hosted dashboard redirects the user's browser here, so this is the
+	// one API route that must stay reachable from an external browser even in
+	// desktop mode (the Proxy matcher exempts exactly this path). The browser
+	// gate is the host check; the access control is the one-time connect state
+	// consumed below, and the response is a static page, never data.
+	const refusal = browserAPIRefusal(req);
+	if (refusal) {
+		return Response.json({ error: refusal }, { status: 403, headers: { "Cache-Control": "no-store" } });
+	}
 	const url = new URL(req.url);
 	const state = url.searchParams.get("state") ?? "";
 	const token = url.searchParams.get("token") ?? "";
