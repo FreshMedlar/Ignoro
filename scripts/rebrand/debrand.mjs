@@ -19,7 +19,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
 /** Text files we rewrite. Anything else is binary payload and is skipped. */
 const TEXT_EXTENSIONS = new Set([
@@ -31,10 +31,11 @@ const TEXT_EXTENSIONS = new Set([
 const SKIP = [
 	/(^|\/)LICENSE$/,
 	/(^|\/)THIRD-PARTY\.md$/,
-	// These two explain the relationship and hold the rules themselves, so
-	// they must be able to name upstream and spell out the identifier map.
+	// These explain the relationship and hold the rules themselves, so they
+	// must be able to name upstream and spell out the identifier map. The
+	// whole rebrand folder is skipped, scripts and README alike.
 	/^AGENTS\.md$/,
-	/^scripts\/debrand\.mjs$/,
+	/^scripts\/rebrand\//,
 	// The open-work list records what this fork did and why. Some of its
 	// sentences name the ORIGINAL LearnHarness installation and the upstream
 	// endpoints we removed; renaming those turns them into false statements

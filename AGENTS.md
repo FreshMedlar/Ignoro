@@ -151,7 +151,8 @@ Procedure for pulling upstream in:
    behavior for genuinely new code, keep our copy, our i18n and our defaults
    (`demo` off, proxy provider, release workflow). Never accept upstream's
    "LearnHarness" spelling in place of ours.
-4. `npm run debrand` — re-applies the Ignoro naming (`scripts/debrand.mjs`) over
+4. `npm run debrand` — re-applies the Ignoro naming
+   (`scripts/rebrand/debrand.mjs`, explained in `scripts/rebrand/README.md`) over
    the tracked tree and renames `skills/learnharness` back to `skills/ignoro`.
    It is idempotent, and it deliberately leaves identifiers alone:
    `skills/learnharness-plugins/` and its zip, the `learnharness-plugin-api`
