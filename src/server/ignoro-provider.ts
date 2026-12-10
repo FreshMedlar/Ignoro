@@ -46,6 +46,19 @@ const IGNORO_MODELS: readonly IgnoroModelSeed[] = [
 		input: ["text", "image"],
 		cost: { input: 0.15, output: 0.6, cacheRead: 0.003, cacheWrite: 0 },
 	},
+	{
+		// The same upstream model reached through Mistral, with its own rate
+		// (the proxy's second pool entry). Rates exist ONLY here: a discovered
+		// model with no seed is UNPRICED, so omitting this entry would render
+		// every relayed answer as unpriced in the stats surface.
+		id: "deepseek-v4-1-flash-1017",
+		name: "DeepSeek V4.1 Flash (Mistral)",
+		contextWindow: 1_048_576,
+		maxTokens: 384_000,
+		reasoning: true,
+		input: ["text", "image"],
+		cost: { input: 0.3, output: 1.2, cacheRead: 0.007, cacheWrite: 0 },
+	},
 ];
 
 export function readIgnoroApiKey(): string | undefined {

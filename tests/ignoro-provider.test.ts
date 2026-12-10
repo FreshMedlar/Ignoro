@@ -48,10 +48,11 @@ describe("Ignoro token proxy provider", () => {
 			const catalog = modelCatalog();
 			const ignoroModels = catalog.models.filter((m) => m.provider === "ignoro");
 			assert.ok(ignoroModels.some((m) => m.id === "deepseek-flash" && m.input.includes("image")));
-			// Only flash is served (owner 2026-12-10): the seeds mirror the
-			// proxy's catalog, so a dropped model must not linger here and
-			// offer users a model the proxy answers 400 for.
-			assert.deepEqual(ignoroModels.map((m) => m.id), ["deepseek-flash"]);
+			// The seeds mirror the proxy's catalog exactly (owner 2026-12-10:
+			// only flash, plus the same model relayed by Mistral), so a dropped
+			// model must not linger here and offer users a model the proxy
+			// answers 400 for.
+			assert.deepEqual(ignoroModels.map((m) => m.id).sort(), ["deepseek-flash", "deepseek-v4-1-flash-1017"]);
 			// Upstream USD per-token rates (DeepSeek's published prices) live in
 			// the app exactly like pi-ai's own catalog rates for every other
 			// provider; what must stay OUT is billing logic (EUR conversion,
@@ -65,6 +66,14 @@ describe("Ignoro token proxy provider", () => {
 			// The pricer resolves ignoro models to REAL dollars (fake-zero regression).
 			const priced = callCost({ inputTokens: 1_000_000, outputTokens: 0 }, "ignoro:deepseek-flash");
 			assert.ok(priced !== null && Math.abs(priced - 0.15) < 1e-9, `1M cache-miss input tokens must price at $0.15, got ${priced}`);
+			// The Mistral relay is the same upstream model at its own rate: without
+			// a seed here a discovered relay row carries no rate and every relayed
+			// answer renders UNPRICED.
+			const relay = ignoroModels.find((m) => m.id === "deepseek-v4-1-flash-1017");
+			assert.ok(relay?.cost && relay.cost.input === 0.3 && relay.cost.output === 1.2 && relay.cost.cacheRead === 0.007);
+			assert.equal(relay.contextWindow, 1_048_576);
+			const relayPriced = callCost({ inputTokens: 1_000_000, outputTokens: 0 }, "ignoro:deepseek-v4-1-flash-1017");
+			assert.ok(relayPriced !== null && Math.abs(relayPriced - 0.3) < 1e-9, `1M relayed cache-miss input tokens must price at $0.30, got ${relayPriced}`);
 			assert.equal(catalogProviders().find((p) => p.id === "ignoro")?.keyPresent, true);
 
 			deleteKey(IGNORO_PROVIDER.envVar);

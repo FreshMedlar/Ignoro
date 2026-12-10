@@ -118,7 +118,7 @@ without a redeploy, and tests.
    model — is still open.
 5. **Ship the harness.** Version bump, tag, publish and test-install per
    AGENTS.md → *Release checklist*. Builds without the model-policy fetch fail
-   closed to the seeds (`deepseek-flash`); the proxy has served the real policy
+   closed to the seeds (`deepseek-flash`, `deepseek-v4-1-flash-1017`); the proxy has served the real policy
    since the 2026-12-10 deploy. The `v0.8.0-ignoro.1` draft predates the
    model-surface work, the connect-callback fix (`9f9426e2`) AND the
    conversation-pin ruling (`136dc0c4`), so the first published release
@@ -228,6 +228,20 @@ keeping its model, and a guard test fails if a reasoning model declares none.
 Also: only `deepseek-flash` is served — `deepseek-v4-pro`, `deepseek-chat` and
 `deepseek-reasoner` left the catalog, so this repo's `IGNORO_MODELS` seeds are
 now SubQ-less and flash-only, and the proxy's order is subq → flash.
+
+**Mistral relay, added the same day.** The same model is also served through
+Mistral as `deepseek-v4-1-flash-1017` (0.30 in / 1.20 out / 0.007 cache-hit per
+1M, `peak_multiplier` 1.0 because Mistral has no peak windows). Reaching it took
+two fixes, both in `ignoro-billing`: every pool entry now carries a
+`PROVIDER_<NAME>_MODELS` allowlist — unset means "serves any catalog model", so
+`deepseek` was offered the relay's id first, answered 400, and 4xx is
+deliberately never failed over — and the relay's replies are content BLOCKS
+(`thinking`/`text`) rather than OpenAI strings, so `app/providers/mistral.py`
+flattens them into `content` + `reasoning_content` per delta. Verified live at
+`low`/`high`/`max`, streaming and non-streaming: the answer arrives as `391`
+with the reasoning on its own field. This repo's `IGNORO_MODELS` seeds carry the
+relay id and its rates — rates live only in the seeds, so a discovered model
+without one renders UNPRICED.
 
 **B. The shipped flashcards core plugin still shows a model picker and a
 thinking picker.** `settings-dialog.tsx:278` keeps core plugins visible in
