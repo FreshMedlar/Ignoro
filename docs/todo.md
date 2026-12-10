@@ -44,7 +44,7 @@ The stale `v0.7.1` draft (6 pre-merge assets) and its tag were removed on
 2026-12-07, locally and on the remote, so the fork carries no releases and no
 tags. `v0.8.0-ignoro.1` will be the first.
 
-## 3. Server-steered models — built, nothing deployed
+## 3. Server-steered models — built and deployed
 
 **Owner decision, 2026-12-09.** End users see no model surface at all: no model
 pill, no thinking control, no Strong/Cheap/Vision slots, no provider list, no
@@ -62,8 +62,8 @@ seeds as offline fallback, unpriced for models without a published rate), the
 thinking control hidden in standard mode, and docs
 (`AGENTS.md`, `getting-started.md`, this file).
 
-**Built in `~/Projects/ignoro-billing`, committed and pushed, undeployed**
-(commits `0beef93` + `e1fcb64`; 116 pytest
+**Built in `~/Projects/ignoro-billing`, committed and pushed, deployed
+2026-12-10** (commits `0beef93` + `e1fcb64`; 116 pytest
 green): `app/providers/subq.py` (SubQ Savant 1.4, `temperature` forced to 1,
 `reasoning_effort` mapped to low/high/max and omitted for off),
 `subq-savant-1.4` in `app/pricing.py` at ZERO credit rates (free preview, no
@@ -84,12 +84,14 @@ without a redeploy, and tests.
    `app/routers/referrals.py`, `static/index.html`, `tests/test_referrals.py`,
    the pack-description strings in `app/config.py`). The owner's read-through
    of those commits is still open.
-2. **Set `SUBQ_API_KEY` on the VPS, then deploy the proxy.** Without the key
-   the catalog still lists `subq-savant-1.4` while no upstream can serve it, so
-   every request 503s. Either set the key or run
-   `scripts/model_policy.py set deepseek-flash …` to lead with a model that has
-   an upstream. Then rsync + restart, and check
-   `GET https://api.magistro.education/v1/model-policy` with a real token.
+2. **Done 2026-12-10 — `SUBQ_API_KEY` set on the VPS and the proxy deployed.**
+   116 pytest green locally, rsync, `.env` updated on the server, image rebuilt,
+   containers recreated healthy. Verified live: `/health` 200, `GET
+   /v1/model-policy` with a real token returns `subq-savant-1.4` first (no
+   longer 404). The packaged app's connect flow is also verified end-to-end:
+   the loopback callback 403'd in packaged builds until `9f9426e2` exempted
+   exactly that route from the desktop gate (that commit is local, unpushed,
+   and not in the `v0.8.0-ignoro.1` draft).
 3. **Live-verify SubQ through the proxy** with a real key: one chat turn, one
    streaming turn, one tool/function-calling turn, and a `reasoning_effort`
    sweep (off/low/medium/max) proving the normalisation holds. Read SubQ's real
@@ -101,9 +103,11 @@ without a redeploy, and tests.
    for a profile with no credit. Free-preview access for zero-balance profiles
    would change the hard spend limit — owner call, not made.
 5. **Ship the harness.** Version bump, tag, publish and test-install per
-   AGENTS.md → *Release checklist*. Until a build carrying this lands, the
-   deployed app still resolves its own slots and its policy GET 404s harmlessly
-   (the fetch fails closed to the seeds).
+   AGENTS.md → *Release checklist*. Builds without the model-policy fetch fail
+   closed to the seeds (`deepseek-flash`); the proxy has served the real policy
+   since the 2026-12-10 deploy. The `v0.8.0-ignoro.1` draft predates both the
+   model-surface work and the connect-callback fix, so the first published
+   release should be re-versioned (`0.8.0-ignoro.2`) — owner call.
 6. **Open item, plugin surfaces.** `components/plugin-model-picker.tsx` still
    renders model and thinking pickers when a plugin asks for one, and plugin UI
    is out of the localization/standard-mode scope by owner ruling. If plugin
