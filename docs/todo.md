@@ -88,16 +88,50 @@ AGENTS.md.
 
 ## 4. Next upstream sync
 
-Per upstream release tag, one week after upstream tags it; the procedure is in
-AGENTS.md under *Upstream merges and the de-brand pass*.
+**Cadence.** Sync per upstream release tag, one week after it: upstream tags a
+release, we wait seven days so the immediate regressions surface upstream, then
+merge *that tag*. Never merge per commit — the cost of a sync is the conflict
+set plus the de-brand pass plus one verification run, not the commit count. The
+single exception is one urgent fix, which gets `git cherry-pick -x` and the same
+pass and checks, and the next bulk merge recognises as already applied.
 
-**State 2026-12-10:** `upstream/main` at `a37193d6` (23 commits) is merged ahead
-of a tag — upstream has tagged nothing since `v0.8.0`, which `v0.8.0-ignoro.1`
-already carried. Nothing is pending until upstream tags `v0.8.1`/`v0.9.0`; then
-the merge is that tag, and our release number needs an upstream version to
-borrow again (`0.8.0-ignoro.2` would name a release the tree no longer matches).
+**State 2026-12-10.** `upstream/main` at `a37193d6` is merged *ahead of a tag*,
+because upstream has tagged nothing since `v0.8.0` (2026-12-05), which
+`v0.8.0-ignoro.1` already carried. That merge was 23 commits: 112 files
+(+5464/−567), 15 new, none deleted, 11 conflicts out of 27 files both sides had
+touched. Nothing is pending until upstream tags again, and our release number
+then needs an upstream version to borrow — upstream `v0.9.0` would make our next
+release `0.9.0-ignoro.1`; `0.8.0-ignoro.2` would name a `0.8.0` the tree no
+longer matches.
 
-Three traps met during that merge, worth knowing before the next one:
+**Sizing the next one before touching the tree.**
+
+```sh
+git fetch upstream --tags
+git ls-remote --tags upstream | tail -6        # what upstream has tagged
+git log --oneline $(git merge-base HEAD upstream/main)..upstream/main | wc -l
+git merge-tree --write-tree --name-only HEAD upstream/main
+```
+
+The last line is a merge dry run: it prints the resulting tree id, then one
+trailing line per conflicted path, and exits non-zero when there are conflicts.
+It writes nothing, so it is the cheap way to know the conflict set before
+committing to a merge. Overlap is the real measure — `comm -12` of
+`git diff --name-only <base>..HEAD` and `<base>..upstream/main` — because a file
+only conflicts if both sides changed it.
+
+**What this merge cost beyond the AGENTS.md checklist.** Four classes of
+conflict: naming-only docs (take upstream's text, keep "Ignoro"), import blocks
+where both sides added one, UI that upstream rewrote and we had localized (the
+question dock's shared option/confidence components, the table copy path, the
+extracted `GraphEmptyState`), and one policy conflict where upstream re-imported
+`COMMUNITY_FEED_URL` into the catalogue — taken as upstream's
+`verifyCommunityPluginPackage`, minus the feed address, because this build
+configures none and still answers Browse with 503. Regenerating
+`docs/plugin-api` produced 22 pages and one new key (`graph.loadFailed`), and
+one upstream test needed a standard-mode fallback (see the traps below).
+
+**Three traps, worth knowing before the next sync:**
 
 - **After an upstream plugin-API change, regenerate all four `.sdk` copies**,
   not just the plugin whose sources use the new members:
@@ -117,26 +151,60 @@ Three traps met during that merge, worth knowing before the next one:
 
 ## 5. Test-isolation leakage into the dev data dir
 
-Some test files statically imported store/config modules, hoisting them above
-their `LH_DATA_DIR` env seam, so fixtures wrote into the repo-root `data/` (the
-dev data dir). That leaked ~850 fixture chat files, job records and a
-test-written `settings.json`. The holes are fixed in every file the migration
-touched, but:
+**Mechanism.** `config.ts:20` reads `LH_DATA_DIR` once, at module load, to set
+`DATA_ROOT`. A test that *statically* imports a store or server module gets that
+import hoisted above any later `process.env.LH_DATA_DIR = …` assignment, so the
+seam is stale by the time the module reads it and every write lands in the
+repo-root `data/` — the developer's real data dir — instead of the test's
+scratch directory. The discipline that avoids it is written at the top of
+`tests/chat-birth-stamp.test.ts`: set the seam **before** the first import that
+transitively loads `config.ts`, and reach every app module after it through
+`await import()`.
 
-- the leaked artifacts are still in `data/` — cleanup must match fixture
-  names/patterns and never bulk-delete, because the dev's real chats live in
-  the same tree;
-- other test files outside that migration may still leak — sweep the suite for
-  static imports that resolve `config.ts` before the env seam.
+**What is in there now (2026-12-10).** `data/chats` holds 877 files, `data/jobs`
+510, and there is a test-written `data/settings.json`. Fixture and real chats are
+mixed in that tree; earlier records put the fixture share at ~850 chats.
+
+**a) Clean up the leaked artifacts — carefully.** Match, never bulk-delete: the
+dev's own chats live in the same directory. The usable tell is the model id the
+record carries — fixture-side ids are the ones the suite hard-codes
+(`claude-fable-5`, `faux-1`, `unknown:unpriced`, `test`, and the
+`github-copilot-subscription/…` prefix), while a genuine chat from this build
+carries the proxy's `deepseek-…` id. Review a directory listing against those,
+keep a copy of anything ambiguous, and never run a wildcard delete over `data/`.
+
+**b) Sweep the rest of the suite for the same hole.** The smell is a *static*
+import of `config.ts`, `src/store/*` or `src/server/*` in a test that also sets
+`LH_DATA_DIR`. Cheap audit: list the tests that mention the seam
+(`git grep -l LH_DATA_DIR -- 'tests/*.ts'`) and check each one's import list; the
+fix is the migration's pattern, not a per-test workaround — the env assignment
+first, every config-loading import behind `await import()`.
 
 ## 6. Fork audit — one question left for the owner
 
 **F. Does teaching `learnharness-plugin-api` count as a pointer at upstream?**
-AGENTS.md deliberately keeps that package name, the `x-learnharness-*` headers
-and `skills/learnharness-plugins/`, and the docs then teach plugin authors to
-`import … from "learnharness-plugin-api"` (`docs/plugin-authoring.md`). Whether
-that is a "link pointing a user at LearnHarness" is a policy question. Findings
-A–E are fixed and G is ruled; their evidence is in git history and
+`AGENTS.md` deliberately keeps that package name, the `x-learnharness-*` headers
+and `skills/learnharness-plugins/`. What is at stake is narrower than it looks:
+`scripts/build-plugin-types.mjs:27` emits a private, type-only package by that
+name, plugins depend on it as `file:./.sdk`, and `docs/plugin-authoring.md`
+teaches authors to write `import type { PluginFrontendContext } from
+"learnharness-plugin-api"` — as does `docs/plugin-api/README.md`. Nothing is
+fetched and no request leaves the machine, so the only thing travelling is a
+name an author types into their own source.
+
+The question is whether that name is a "link pointing a user at LearnHarness".
+The consequences of each answer:
+
+- **Keep it.** Zero work, and the exemption already covers it. This is the only
+  upstream identifier a plugin author sees while writing code.
+- **Rename to `ignoro-plugin-api`.** The generator, every plugin's
+  `package.json` and lockfile, the guides and the extracted authoring zip move
+  together, and any plugin written against the current name breaks unless the
+  SDK keeps a second entry name as a compatibility alias.
+- **Keep the name, stop teaching it.** Doc-only, but it removes the type path
+  authors need and leaves them importing undocumented.
+
+Findings A–E are fixed and G is ruled; their evidence is in git history and in
 `scripts/rebrand/README.md`.
 
 ## 7. `/download` verification — blocked until a release publishes
@@ -158,9 +226,3 @@ Checklist for the day the first `v0.8.0-ignoro.n` publishes:
 3. The release notes name the version and the upstream release it carries.
 4. If any platform's artifact is missing, `static/download.html` in the billing
    repo must say so rather than link to a page that cannot fulfill it.
-
-## Not our problem
-
-The pull requests that appear in GitHub's UI from time to time belong to
-`amosblomqvist/learnharness`. This fork has none — zero in any state — so they
-need no action here.
