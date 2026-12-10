@@ -11,8 +11,9 @@ import { AgentSection } from "../components/settings/agent-section.tsx";
 import { providerKeyLabel, classifyKeys } from "../components/settings/keys-section.tsx";
 import { useModelCatalog } from "../components/model-catalog.ts";
 import { notifySettingsSaved } from "../components/settings-signal.ts";
-import { useModelSetup, savedSlotsConfigured, selectedModelUnavailable, openModelPicker } from "../components/setup-cta.tsx";
+import { useModelSetup, savedSlotsConfigured, selectedModelUnavailable } from "../components/setup-cta.tsx";
 import { StatsBar } from "../components/stats-bar.tsx";
+import { ModelControl } from "../components/model-picker.tsx";
 import type { ModelCatalogEntry, ModelCatalogHttpResponse, ModelsSettings } from "../src/core/index.ts";
 
 const dom = parseHTML("<html><body></body></html>");
@@ -236,7 +237,7 @@ test("saved completeness follows ordinary repairs and survives temporary connect
 	assert.equal(state!.configured, true); assert.equal(state!.zeroKeys, true, "saved is not connected");
 });
 
-test("blocked session recovery opens its ordinary picker, never changes Strong or substitutes a model", async () => {
+test("a blocked session keeps its own stale identity, never inherits Strong and offers no in-place level menu", async () => {
 	installFetch(); const available = { ...b, provider: "other" }; const body = catalog();
 	body.models = [available]; body.providers = [{ id: "other", envVar: "OTHER_KEY", keyPresent: true }];
 	body.slots.strong = { model: { provider: "other", id: b.id }, thinkingLevel: "medium" };
@@ -250,16 +251,22 @@ test("blocked session recovery opens its ordinary picker, never changes Strong o
 		return requestsOnly(input, init);
 	};
 	await warm(body); let selected: string | undefined;
-	await render(<><Reader /><StatsBar restricted={false} turns={[]} chatId="fixture" onModelChange={(id) => { selected = id; }} /></>);
+	await render(<><Reader /><StatsBar turns={[]} chatId="fixture" onModelChange={(id) => { selected = id; }} /></>);
 	assert.equal(selected, `${a.provider}:${a.id}`, "current session does not inherit a different Strong pin");
-	assert.equal(selectedModelUnavailable(body, selected), true);
+	assert.equal(selectedModelUnavailable(body, selected), true, "the stale model blocks Send through the guard, never a silent Strong substitution");
+	// Standard mode has no level control at all any more (server-steered
+	// models, owner 2026-12-09): nothing to open, nothing to write.
+	assert.equal(document.querySelector('[data-testid="stats-thinking"]'), null, "no thinking control in standard mode");
+	// Where the control DOES exist (development builds), the stale model has
+	// no catalog entry: the pill refuses to open — there are no levels to
+	// offer it — and nothing is written in place. Recovery is the setup
+	// dialog, never Strong.
+	await render(<><Reader /><ModelControl restricted={false} chatId="fixture" /></>);
+	await click("stats-thinking");
+	assert.equal(document.querySelector('[data-testid="thinking-menu"]'), null);
+	assert.equal(document.querySelector('[data-testid="setup-dialog"]'), null);
 	assert.deepEqual(sessionWrites, []);
-	await act(async () => openModelPicker());
-	assert.ok(element("model-menu")); assert.equal(document.querySelector('[data-testid="setup-dialog"]'), null);
-	assert.equal(document.querySelector('[data-testid="model-option-vendor_model_free"]'), null);
-	await click("model-option-claude-opus-5-5");
-	assert.deepEqual(sessionWrites, [{ model: { provider: "other", id: b.id }, thinkingLevel: "xhigh" }]);
-	assert.equal(selected, `other:${b.id}`); assert.deepEqual(globals, { strong: body.slots.strong });
+	assert.deepEqual(globals, { strong: body.slots.strong });
 });
 
 for (const result of ["override", "legacy", "http-failure", "network-failure"] as const) test(`known catalog never enforces provisional Strong on a pending session; session read ${result}`, async () => {
@@ -278,9 +285,8 @@ for (const result of ["override", "legacy", "http-failure", "network-failure"] a
 		return requestsOnly(input, init);
 	};
 	await warm(body); const identities: Array<string | undefined> = [];
-	await render(<><Reader /><StatsBar restricted={false} turns={[]} chatId="fixture" onModelChange={(id) => { identities.push(id); }} /></>);
+	await render(<><Reader /><StatsBar turns={[]} chatId="fixture" onModelChange={(id) => { identities.push(id); }} /></>);
 	assert.ok(snapshot.catalog, "catalog is already known, not the deferred unknown-catalog case");
-	assert.equal(element("stats-model").textContent, "—▾");
 	assert.equal(identities.at(-1), undefined);
 	assert.equal(selectedModelUnavailable(snapshot.catalog, identities.at(-1)), false, "pending session cannot block Send using global Strong");
 	await act(async () => {

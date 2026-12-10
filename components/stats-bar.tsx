@@ -49,7 +49,6 @@ export function StatsBar({
 	chatId,
 	leadingSlot,
 	onModelChange,
-	restricted,
 }: {
 	turns: TurnUsage[];
 	contextTokens?: number | null;
@@ -71,7 +70,6 @@ export function StatsBar({
 	 *  composer's teach | practice switch rides here — before the session
 	 *  data (which renders nothing pre-chat on that surface). */
 	leadingSlot?: ReactNode;
-	restricted?: boolean;
 }) {
 	const t = useT();
 	const [open, setOpen] = useState(false);
@@ -208,10 +206,13 @@ export function StatsBar({
 			{dictationSlot && (
 				<div className="flex min-w-0 flex-1 items-center justify-center">{dictationSlot}</div>
 			)}
-			{/* The model + thinking control — one controller for the conversation
-			    agents (prober/teacher); the record's `turns` above still folds
-			    the ACTUAL models billed, regardless of what the picker says. */}
-			<ModelControl chatId={chatId} onModelChange={modelChanged} restricted={restricted} />
+			{/* The thinking control (the model pill that used to sit here
+			    retired, owner 2026-12-09 — models are picked in Settings →
+			    Agents and the setup dialog). It still reports the effective
+			    model through onModelChange — the context denominator below
+			    rides that, and the record's `turns` above still folds the
+			    ACTUAL models billed, regardless of what runs. */}
+			<ModelControl chatId={chatId} onModelChange={modelChanged} />
 		</div>
 	);
 }

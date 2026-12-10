@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { StatsBar, formatContextMeasurement } from "../components/stats-bar.tsx";
 import { sessionCost } from "../src/server/pricing.ts";
-import { catalogLimits } from "../components/model-picker.tsx";
+import { ModelControl, catalogLimits } from "../components/model-picker.tsx";
 import type { ModelCatalogEntry, ModelCatalogResponse } from "../src/core/contracts.ts";
 import { prettyModel } from "../components/usage-format.ts";
 import type { ChatSettings, TurnUsage } from "../src/core/contracts.ts";
@@ -28,34 +28,31 @@ function turn(over: Partial<TurnUsage> = {}): TurnUsage {
 }
 
 describe("stats bar", () => {
-	it("renders NOTHING on the left when there are no turns yet; hides model selector in standard mode while keeping thinking", () => {
-		const restrictedHtml = renderToStaticMarkup(<StatsBar turns={[]} />);
-		assert.ok(!restrictedHtml.includes('data-testid="stats-model"'), "model selector hidden in standard mode");
-		assert.match(restrictedHtml, /data-testid="stats-thinking"[^>]*>\s*<span[^>]*>—<\/span>/);
-
-		const html = renderToStaticMarkup(
-			<StatsBar restricted={false} turns={[]} />,
-		);
+	it("renders NOTHING but the frame in standard mode: no model pill, and the thinking pill is hidden too (server-steered models, owner 2026-12-09)", () => {
+		const html = renderToStaticMarkup(<StatsBar turns={[]} />);
+		assert.ok(!html.includes('data-testid="stats-model"'), "the model pill is retired");
+		assert.ok(!html.includes('data-testid="stats-thinking"'), "standard mode exposes no thinking control");
 		assert.match(html, /data-testid="stats-bar"/);
 		// pre-chat: no summary button, no "—" theater (the knowledge-context
 		// slider died with the injection — the left side is simply empty)
 		assert.ok(!html.includes('data-testid="stats-summary"'), "no summary button pre-chat");
 		assert.ok(!html.includes('data-testid="stats-context"'), "no context figure pre-chat");
 		assert.ok(!html.includes('data-testid="stats-cost"'), "no cost figure pre-chat");
-		// no turns, no settings, catalog not loaded → both control labels
-		// "—" (the thinking button shows just the level, like the model
-		// button shows just the model name — no prefix, no dot separator)
-		assert.match(html, /data-testid="stats-model"[^>]*>\s*<span[^>]*>—<\/span>/);
+	});
+
+	it("the thinking control still renders outside standard mode: just the level, a pill border and a chevron", () => {
+		// Dev mode keeps the control (only standard mode hides every model
+		// surface); this is the same assertion the standard-mode test inverts.
+		const html = renderToStaticMarkup(<ModelControl restricted={false} />);
 		assert.match(html, /data-testid="stats-thinking"[^>]*>\s*<span[^>]*>—<\/span>/);
-		assert.ok(!html.includes("aria-hidden>·"), "no dot between the controls");
-		// the control reads as a button: pill border + dropdown chevron
-		assert.match(html, /data-testid="stats-model"[^>]*rounded-full[^>]*>/);
+		assert.ok(!html.includes("aria-hidden>·"), "no dot prefix before the level");
+		assert.match(html, /data-testid="stats-thinking"[^>]*rounded-full[^>]*>/);
 		assert.match(html, /▾/);
 	});
 
 	it("folds context + cost from the turns log (core/prices, no local math)", () => {
 		const html = renderToStaticMarkup(
-			<StatsBar restricted={false} turns={[turn(), turn()]} contextTokens={11_000} pricing={sessionCost({ turns: [turn(), turn()] })} />,
+			<StatsBar turns={[turn(), turn()]} contextTokens={11_000} pricing={sessionCost({ turns: [turn(), turn()] })} />,
 		);
 		// last turn's last call: 10k in + 1k out = 11k. The LIMIT is the
 		// live catalog's — and the bar doesn't hold the index yet (the
@@ -66,10 +63,9 @@ describe("stats bar", () => {
 		// each turn 10k×0.15 + 1k×0.5 = $0.002 → two = $0.0040
 		// $0.004 upstream × 190,000 credits per upstream USD = 760 credits
 		assert.match(html, /data-testid="stats-cost">760 credits</);
-		// model button label: SSR (record fetch not run yet) reads "—" —
-		// the strong slot arrives client-side via GET /api/settings; the
-		// turn log below still folds the ACTUAL models billed
-		assert.match(html, /data-testid="stats-model"[^>]*>\s*<span[^>]*>—<\/span>/);
+		// the turn log still folds the ACTUAL models billed; the retired
+		// model pill renders nothing at all
+		assert.ok(!html.includes('data-testid="stats-model"'));
 	});
 
 	it("shows — for cost when every turn is unpriceable, never a fake $0", () => {

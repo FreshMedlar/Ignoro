@@ -863,8 +863,6 @@ export const en = {
 	"picker.modelSelectorAria": "Model selector",
 	"picker.thinkingLabel": "Thinking",
 	"picker.connectionError": "Could not reach the server — try again.",
-	"picker.sessionModel": "This session's model",
-	"picker.strongTierFooter": "Strong tier — the default for new sessions",
 	"picker.noLevelsForModel": "{model} has no thinking levels.",
 	"picker.pickModelFirst": "Pick a model first.",
 	"picker.levelsFooter": "Levels this model actually supports",

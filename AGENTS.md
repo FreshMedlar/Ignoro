@@ -27,15 +27,49 @@ non-AGPL repo holding the hosted billing & token proxy at
 `api.magistro.education` (FastAPI + Stripe EUR + SQLite behind Caddy; GitHub
 `FreshMedlar/ignoro-billing`; deployed by rsync to `/opt/ignoro-billing` on
 the VPS, never from this repo). It owns accounts, profile wallets, credit
-packs, referral codes and the `/app` dashboard; this harness only talks to it
-as an OpenAI-compatible client (`IGNORO_API_KEY` / `IGNORO_API_BASE_URL`, the
-loopback connect flow in `src/server/ignoro-auth.ts`). Anything about
+packs, referral codes and the `/app` dashboard, and — since 2026-12-09 — which
+models the app runs (see *Server-steered models* below). This harness talks to
+it as an OpenAI-compatible client (`IGNORO_API_KEY` / `IGNORO_API_BASE_URL`, the
+loopback connect flow in `src/server/ignoro-auth.ts`, plus the two read-only
+catalog/policy GETs described below). Anything about
 payments, packs, balances, wallets or login behavior is changed there, never
 here — read its own `AGENTS.md` before touching it. Usage estimates (stats
 bar, activity dock, graph pill) display in wallet credits: `CREDITS_PER_USD`
 in `components/usage-format.ts` = the proxy's `USD_TO_EUR_RATE` ×
-`PRICE_MULTIPLIER` × 100,000 credits/€ — a margin change there is a display
-change here; change them together.
+`PRICE_MULTIPLIER` × 100,000 credits/€, and the ignoro model seeds in
+`src/server/ignoro-provider.ts` mirror the proxy's per-model upstream rates —
+a margin or price change there is a display change here; change them together.
+
+# Server-steered models (owner decision, 2026-12-09)
+
+Standard mode shows NO model surface at all: no model pill, no thinking
+control, no Strong/Cheap/Vision slots, no provider list and no key editor. A
+user signs in, opens the app and types. Which model runs is the proxy's
+decision, asked at startup:
+
+- `GET <IGNORO_API_BASE_URL>/v1/model-policy` (Bearer `IGNORO_API_KEY`)
+  returns `{"version": 1, "models": [...]}` — an ORDERED preference list, free
+  models first. ONE list for everything: the first entry the proxy can
+  actually serve runs the strong/cheap/vision slots and every background role
+  (`replay: researcher, demoBuilder, visualMaker, extractor, auditor,
+  sideQuestion`). Order IS the policy; changing routing is a server edit, never
+  an app release.
+- Resolution chain: policy → cached `data/model-policy.json` → the proxy's
+  `deepseek-flash` → nothing (the existing 503 `models_not_configured`
+  refusal). Never a phantom default.
+- `GET <base>/v1/models` supplies the provider catalog, cached in
+  `data/ignoro-models.json`; the compiled `IGNORO_MODELS` seeds are only the
+  offline fallback. A model the proxy adds therefore needs no app release. A
+  discovered model with no published rate is displayed UNPRICED, never
+  "$0.00".
+- SubQ (Savant 1.4) is served BY THE PROXY, never by this app: there is no
+  `subq` provider here, users hold no SubQ key, and the proxy rates it at zero
+  credits while its preview lasts. A model the proxy lists but cannot serve
+  (missing upstream key) fails at the proxy, not in this client.
+- Code: `src/core/model-policy.ts` (pure: parse, chain, overlay),
+  `src/server/model-policy.ts` (fetch, cache, apply at the composition root),
+  `src/server/ignoro-provider.ts` (live catalog). The gate is
+  `STANDARD_USER_SETTINGS`; development builds keep the whole picker.
 
 ## The original LearnHarness on this machine — not this project
 

@@ -60,11 +60,6 @@ export function selectedModelUnavailable(catalog: ModelCatalogResponse | undefin
 	return !!catalog && !!selected && !catalog.models.some((m) => `${m.provider}:${m.id}` === selected);
 }
 
-/** Reuse the ordinary control (also opened by the existing keyboard action). */
-export function openModelPicker(): void {
-	window.dispatchEvent(new CustomEvent("lh:kbd-open-model-picker"));
-}
-
 /** The zero-keys truth for the calling page: TRUE only after a
  *  successful read says no provider key exists (pending and failed
  *  reads render nothing — the pill must never flash on a gap, and a

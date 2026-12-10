@@ -1,4 +1,4 @@
-import { modelCatalogHttp, refreshConnectionCatalog, refreshModelCatalog } from "@/src/server";
+import { modelCatalogHttp, refreshConnectionCatalog, refreshIgnoroModels, refreshModelCatalog, refreshModelPolicy } from "@/src/server";
 import type { ModelCatalogHttpRefreshResponse } from "@/src/core";
 
 const headers = { "Cache-Control": "no-store" };
@@ -19,7 +19,14 @@ export async function GET() {
 /** Only this explicit action may contact pi.dev. The API Proxy guards it. */
 export async function POST() {
 	let outcome;
-	try { outcome = await refreshModelCatalog(); }
+	try {
+		outcome = await refreshModelCatalog();
+		// The Ignoro proxy's own catalog and model policy refresh alongside the
+		// pi.dev shards: a model the server adds (or a policy edit) lands without
+		// a client release (server-steered models, owner 2026-12-09).
+		await refreshIgnoroModels();
+		await refreshModelPolicy();
+	}
 	catch { return Response.json({ error: "Model catalog refresh failed" }, { status: 502, headers }); }
 	return Response.json({ outcome, catalog: modelCatalogHttp() } satisfies ModelCatalogHttpRefreshResponse, { headers });
 }

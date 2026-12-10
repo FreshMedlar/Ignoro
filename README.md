@@ -13,7 +13,7 @@ Ignoro uses AI agents to map what you already understand, plan a dependency path
 
 ## Getting started (with the Ignoro proxy)
 
-Ignoro connects to the separate Ignoro OpenAI-compatible token proxy service (`http://localhost:8000/v1` by default for local development), or to any custom/BYOK provider you configure in **Settings → Providers**.
+Ignoro connects to the separate Ignoro OpenAI-compatible token proxy service (the hosted billing service, `https://api.magistro.education/v1`, by default), or to any custom/BYOK provider you configure in **Settings → Providers**.
 
 ### Local development
 

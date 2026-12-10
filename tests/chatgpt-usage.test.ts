@@ -18,7 +18,8 @@ test("subscription usage is neither API dollars nor an unpriced-model mistake, i
 	const mixed = sessionCost({ turns: [plan, api, turn("unknown:missing")] });
 	assert.equal(mixed.cost, turnCost(api)); assert.equal(mixed.unpriced, 1); assert.equal(mixed.subscription, 1);
 	assert.equal(planCostLabel(null, true), "ChatGPT");
-	assert.match(planCostLabel(mixed.cost, true), /credits \+ ChatGPT$/);
+	// Pinned: mixed.cost = $0.0022526 upstream × 190,000 credits/USD = 428 credits.
+	assert.match(planCostLabel(mixed.cost, true), /^428 credits \+ ChatGPT$/);
 });
 
 test("graph extraction and audit preserve subscription identity separately from priced and unknown stages", () => {

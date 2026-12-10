@@ -90,6 +90,9 @@ export * from "./local-stt.ts";
 // shape its success line describes, hence this type-only re-export.
 export type { ChatDeleteMode, ChatDeletionStats } from "./graph-deletion.ts";
 export * from "./settings-resolution.ts";
+// model-policy.ts (server-steered models, 2026-12-09): the proxy's ordered
+// preference list, its parsing and the first-servable pick — pure.
+export * from "./model-policy.ts";
 export * from "./search.ts"; // search port (search wave, 2026-09-20)
 export * from "./session-find.ts";
 export * from "./session-navigation.ts";

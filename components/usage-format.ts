@@ -6,10 +6,12 @@
  * dashboard sells and drains (100,000 credits = €1 of wallet): the estimate is
  * inferred upstream USD (Pi's catalog) and the Ignoro proxy charges the wallet
  * at USD_TO_EUR_RATE (0.95) × PRICE_MULTIPLIER (2.0, off-peak) — hence 190,000
- * credits per upstream dollar. KEEP IN SYNC with ignoro-billing's
- * `USD_TO_EUR_RATE` / `PRICE_MULTIPLIER` (see its AGENTS.md): if the proxy's
- * margin changes, this constant changes with it. Peak-window turns cost 2×
- * this estimate.
+ * credits per upstream dollar. KEEP IN SYNC with ignoro-billing (see its
+ * AGENTS.md): this constant follows its `USD_TO_EUR_RATE` / `PRICE_MULTIPLIER`,
+ * and the ignoro model seeds in `src/server/ignoro-provider.ts` mirror its
+ * per-model rates — if the proxy's margin or DeepSeek's prices change, all
+ * three move together. Peak-window turns cost 2× this estimate; the proxy's
+ * micro-EUR rounding adds cent-level noise. An estimate, never an invoice.
  */
 const CREDITS_PER_USD = 190_000;
 
@@ -19,6 +21,7 @@ const CREDITS_PER_USD = 190_000;
 export function formatCredits(dollars: number): string {
 	const credits = Math.round(dollars * CREDITS_PER_USD);
 	if (credits < 1) return dollars > 0 ? "<1 credit" : "0 credits";
+	if (credits === 1) return "1 credit";
 	return `${formatTokens(credits)} credits`;
 }
 
@@ -27,9 +30,10 @@ export function planCostLabel(dollars: number | null, subscription: boolean | st
 	return [...(dollars === null ? [] : [format(dollars)]), ...labels].join(" + ") || "—";
 }
 
-/** 38000 → "38k", 1234567 → "1.2M" — trimmed, never "38.0k". */
+/** 38000 → "38k", 1234567 → "1.2M" — trimmed, never "38.0k". The M threshold
+ * sits below 1e6 so the k-band never rounds past "1000k" (999,950 → "1M"). */
 export function formatTokens(n: number): string {
-	if (n >= 1e6) return `${+(n / 1e6).toFixed(1)}M`;
+	if (n >= 999_950) return `${+(n / 1e6).toFixed(1)}M`;
 	if (n >= 1e3) return `${+(n / 1e3).toFixed(1)}k`;
 	return String(n);
 }

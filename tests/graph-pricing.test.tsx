@@ -6,7 +6,6 @@ import { renderWithInteractionLayers as renderToStaticMarkup } from "./interacti
 import { GraphCostControl } from "../components/graph-view.tsx";
 import { graphCostSummary } from "../src/core/cost-summary.ts";
 import { callCost } from "../src/server/pricing.ts";
-import { formatCredits } from "../components/usage-format.ts";
 import type { CallUsage, ExtractionRunUsage } from "../src/core/contracts.ts";
 
 const usage = (over: Partial<CallUsage> = {}): CallUsage => ({ inputTokens: 1000, outputTokens: 100, cacheReadTokens: 0, cacheWriteTokens: 20_000, reasoningTokens: 0, ...over });
@@ -14,7 +13,7 @@ const run = (steps: CallUsage[], model = "anthropic:claude-haiku-4-5", at = 1): 
 const summary = (runs: ExtractionRunUsage[]) => graphCostSummary({ chats: [{ title: "fixture", extractions: runs }], sources: [] }, callCost);
 const headline = (runs: ExtractionRunUsage[]) => renderToStaticMarkup(<GraphCostControl costs={summary(runs)} />);
 
-test("wholly unpriced historical graph costs render unknown, not known-zero dollars", () => {
+test("wholly unpriced historical graph costs render unknown, not a known-zero credits figure", () => {
 	const historical = run([usage()]); // missing long-cache split
 	const costs = summary([historical]);
 	assert.equal(costs.totalDollars, 0);
@@ -33,7 +32,8 @@ test("known zero, mixed priced/unknown, and subscription headline semantics stay
 	const mixed = summary([priced, historical]);
 	assert.equal(mixed.unpricedRuns, 1);
 	assert.ok(mixed.totalDollars > 0);
-	assert.match(headline([priced, historical]), new RegExp(`>${formatCredits(mixed.totalDollars)}<\\/button>`));
+	// Pinned literal: mixed.totalDollars = $0.053 upstream × 190,000 credits/USD = 10,070 credits.
+	assert.match(headline([priced, historical]), />10\.1k credits<\/button>/);
 	const plan = run([usage()], "chatgpt:fixture");
 	assert.match(headline([plan]), />ChatGPT<\/button>/);
 	assert.match(headline([plan, zero]), />0 credits \+ ChatGPT<\/button>/);

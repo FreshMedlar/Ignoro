@@ -206,13 +206,18 @@ describe("activity dock pure layer", () => {
 	it("formatCredits estimates wallet credits from upstream USD (× 190,000)", () => {
 		assert.equal(formatCredits(0.004), "760 credits");
 		assert.equal(formatCredits(1.5), "285k credits");
+		assert.equal(formatCredits(0), "0 credits", "a known zero stays zero");
 		assert.equal(formatCredits(0.000001), "<1 credit", "sub-credit stays honest, never a fake 0");
+		assert.equal(formatCredits(1 / 190_000), "1 credit", "singular at exactly one credit");
+		assert.equal(formatCredits(5.2631), "1M credits", "the k-band never rounds past 1000k");
 	});
 
 	it("formatTokens trims (never 38.0k)", () => {
 		assert.equal(formatTokens(38_000), "38k");
 		assert.equal(formatTokens(1_234_567), "1.2M");
 		assert.equal(formatTokens(950), "950");
+		assert.equal(formatTokens(999_949), "999.9k");
+		assert.equal(formatTokens(999_950), "1M", "the M threshold sits just below 1e6");
 	});
 });
 

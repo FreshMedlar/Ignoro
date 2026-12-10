@@ -571,6 +571,10 @@ test("browser-only sign-in is disabled; foreground toolbar has no plan badge or 
   if (input === "/api/settings") return Response.json({ settings: { models: { strong: { model: { provider: "chatgpt", id: "gpt-5" } } } } });
   throw new Error(`unexpected fixture request ${input}`);
  };
- fixture(connected(false)); await mount(<ModelControl restricted={false} />); assert.match(byTest("stats-model").textContent!, /gpt/i);
+ // The model pill retired (owner 2026-12-09): the connection still
+ // surfaces through the control's identity report — the strong slot
+ // resolves to the ChatGPT model.
+ let identity: string | undefined;
+ fixture(connected(false)); await mount(<ModelControl onModelChange={(id) => { identity = id; }} />); assert.equal(identity, "chatgpt:gpt-5");
  assert(!document.body.textContent?.includes("Using ChatGPT plan")); assert(!document.body.textContent?.includes("Enable background use"));
 });

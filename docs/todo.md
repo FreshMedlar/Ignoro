@@ -39,7 +39,71 @@ The stale `v0.7.1` draft (6 pre-merge assets) and its tag were removed on
 2026-12-07, locally and on the remote, so the fork carries no releases and no
 tags. `v0.8.0-ignoro.1` will be the first.
 
-## 3. Italian for the surfaces the upstream merge brought
+## 3. Server-steered models — built, nothing deployed
+
+**Owner decision, 2026-12-09.** End users see no model surface at all: no model
+pill, no thinking control, no Strong/Cheap/Vision slots, no provider list, no
+key editor. They sign in, open the app and type. The proxy decides which model
+runs and says so at startup; changing routing is a server edit, never an app
+release. See AGENTS.md → *Server-steered models* for the contract.
+
+**Built in this repo** (`npm run typecheck` clean, `npm test` green, including
+`tests/model-policy.test.ts`):
+`src/core/model-policy.ts` (parse / chain / one-model overlay),
+`src/server/model-policy.ts` (fetch `GET /v1/model-policy`, atomic cache in
+`data/model-policy.json`, overlay at `effectiveSettings`), the live catalog in
+`src/server/ignoro-provider.ts` (`GET /v1/models` → `data/ignoro-models.json`,
+seeds as offline fallback, unpriced for models without a published rate), the
+thinking control hidden in standard mode, and docs
+(`AGENTS.md`, `getting-started.md`, this file).
+
+**Built in `~/Projects/ignoro-billing`, uncommitted, undeployed** (116 pytest
+green): `app/providers/subq.py` (SubQ Savant 1.4, `temperature` forced to 1,
+`reasoning_effort` mapped to low/high/max and omitted for off),
+`subq-savant-1.4` in `app/pricing.py` at ZERO credit rates (free preview, no
+peak multiplier, provisional 32 768 output cap), SubQ prepended to the routing
+pool when `SUBQ_API_KEY` is set, `GET /v1/model-policy` +
+`app/model_policy.py` (env `MODEL_POLICY_JSON` → `app_settings` row → built-in
+default that leads with SubQ), `scripts/model_policy.py` to change the order
+without a redeploy, and tests.
+
+**Left to do, in order:**
+
+1. **Commit and review both working trees.** Nothing is committed in either
+   repo. Both trees also carry unrelated in-flight edits that are the owner's,
+   not this work's: here the model-pill retirement wave
+   (`components/stats-bar.tsx`, `home.tsx`, `new-session.tsx`, `setup-cta.tsx`,
+   `usage-format.ts`, the `picker.sessionModel` / `picker.strongTierFooter`
+   keys, and their tests), and in billing `app/routers/billing.py`,
+   `app/routers/referrals.py`, `static/index.html`, `tests/test_referrals.py`
+   plus the pack-description strings in `app/config.py`.
+2. **Set `SUBQ_API_KEY` on the VPS, then deploy the proxy.** Without the key
+   the catalog still lists `subq-savant-1.4` while no upstream can serve it, so
+   every request 503s. Either set the key or run
+   `scripts/model_policy.py set deepseek-flash …` to lead with a model that has
+   an upstream. Then rsync + restart, and check
+   `GET https://api.magistro.education/v1/model-policy` with a real token.
+3. **Live-verify SubQ through the proxy** with a real key: one chat turn, one
+   streaming turn, one tool/function-calling turn, and a `reasoning_effort`
+   sweep (off/low/medium/max) proving the normalisation holds. Read SubQ's real
+   limits from `GET /v1/models` and replace the provisional 32 768 output cap
+   in `app/pricing.py`.
+4. **Decide the empty-wallet rule for the free model.** `proxy.py` refuses any
+   request at `balance <= 0` (an explicit do-not-regress rule in the billing
+   repo's AGENTS.md), so `subq-savant-1.4` costs 0 credits but is unreachable
+   for a profile with no credit. Free-preview access for zero-balance profiles
+   would change the hard spend limit — owner call, not made.
+5. **Ship the harness.** Version bump, tag, publish and test-install per
+   AGENTS.md → *Release checklist*. Until a build carrying this lands, the
+   deployed app still resolves its own slots and its policy GET 404s harmlessly
+   (the fetch fails closed to the seeds).
+6. **Open item, plugin surfaces.** `components/plugin-model-picker.tsx` still
+   renders model and thinking pickers when a plugin asks for one, and plugin UI
+   is out of the localization/standard-mode scope by owner ruling. If plugin
+   pickers are reachable in standard mode, model names leak there; decide
+   whether to hide those too.
+
+## 4. Italian for the surfaces the upstream merge brought
 
 **Done.** The dictation block (`settings.dictation.*`, `dictLang.label` /
 `hintLabel` / `hintBatch` / `hintCustom`) and the chat lines the merge added
@@ -60,7 +124,7 @@ status hints, "Cancel"/"Remove"/"Save", client-authored error lines) remain
 English; [i18n-todo.md](i18n-todo.md) lists them. The owner's end-to-end
 Italian click-through is still the last task there.
 
-## 4. Local install on this machine
+## 5. Local install on this machine
 
 `~/.local/share/applications/ignoro.desktop` points at the locally built
 `dist/Ignoro-0.8.0-ignoro.1-x86_64.AppImage`, with the icon from
@@ -68,7 +132,7 @@ Italian click-through is still the last task there.
 original LearnHarness app and its `~/.config/LearnHarness` stay untouched — see
 AGENTS.md.
 
-## 5. Next upstream sync
+## 6. Next upstream sync
 
 Per upstream release tag, one week after upstream tags it. The procedure,
 including `npm run debrand`, the regeneration steps and the verification

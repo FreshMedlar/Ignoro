@@ -13,6 +13,7 @@ const { IGNORO_PROVIDER, resolveIgnoroBaseUrl } = await import("../src/core/auth
 const { deleteKey, isWritableAuthKey, providerKeyPresent, saveKey } = await import("../src/server/keys.ts");
 const { catalogProviders, modelCatalog } = await import("../src/server/model-catalog.ts");
 const { ignoroProxyBaseUrl, syncIgnoroProvider } = await import("../src/server/ignoro-provider.ts");
+const { callCost } = await import("../src/server/pricing.ts");
 const { piModels } = await import("../src/agent/models.ts");
 
 describe("Ignoro token proxy provider", () => {
@@ -48,9 +49,19 @@ describe("Ignoro token proxy provider", () => {
 			const ignoroModels = catalog.models.filter((m) => m.provider === "ignoro");
 			assert.ok(ignoroModels.some((m) => m.id === "deepseek-flash" && m.input.includes("image")));
 			assert.ok(ignoroModels.some((m) => m.id === "deepseek-v4-pro" && m.reasoning));
+			// Upstream USD per-token rates (DeepSeek's published prices) live in
+			// the app exactly like pi-ai's own catalog rates for every other
+			// provider; what must stay OUT is billing logic (EUR conversion,
+			// proxy margin). Zero-rate seeds made the pricer report a fake
+			// "0 credits" on every usage surface.
 			for (const model of ignoroModels) {
-				assert.equal(model.cost, null, "billing/pricing must never live in the app");
+				assert.ok(model.cost && model.cost.input > 0 && model.cost.output > 0, "ignoro models must carry real upstream rates");
 			}
+			const flash = ignoroModels.find((m) => m.id === "deepseek-flash");
+			assert.ok(flash?.cost && flash.cost.input === 0.15 && flash.cost.output === 0.6 && flash.cost.cacheRead === 0.003);
+			// The pricer resolves ignoro models to REAL dollars (fake-zero regression).
+			const priced = callCost({ inputTokens: 1_000_000, outputTokens: 0 }, "ignoro:deepseek-flash");
+			assert.ok(priced !== null && Math.abs(priced - 0.15) < 1e-9, `1M cache-miss input tokens must price at $0.15, got ${priced}`);
 			assert.equal(catalogProviders().find((p) => p.id === "ignoro")?.keyPresent, true);
 
 			deleteKey(IGNORO_PROVIDER.envVar);

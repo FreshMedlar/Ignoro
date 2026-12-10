@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { STANDARD_USER_SETTINGS, type ChatSettings, type ModelCatalogEntry, type ModelCatalogResponse, type ModelsSettings, type UserSettings } from "@/src/core";
+import { STANDARD_USER_SETTINGS, type ChatSettings, type ModelCatalogResponse, type ModelsSettings, type UserSettings } from "@/src/core";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { prettyModel } from "@/components/usage-format";
-import { ModelMenuList, ThinkingMenuList } from "@/components/settings/model-menu";
+import { ThinkingMenuList } from "@/components/settings/model-menu";
 import { composeSlotModel } from "@/components/settings/agent-section";
 import { MenuShell } from "@/components/menu-shell";
 import { useInteractionLayers } from "@/components/interaction-layers";
@@ -14,7 +14,7 @@ import { Hint } from "@/components/ui/hint";
 import { notifySettingsSaved, useSettingsSaved } from "@/components/settings-signal";
 import { useModelCatalog } from "@/components/model-catalog";
 export { useModelCatalog } from "@/components/model-catalog";
-import { defaultOrderLevel, populateLevel, THINKING_LABEL } from "@/components/thinking-default";
+import { defaultOrderLevel, THINKING_LABEL } from "@/components/thinking-default";
 import { useT } from "@/components/i18n";
 
 /** provider:id → known contextWindow over the cached catalog, mirroring
@@ -26,20 +26,31 @@ export function catalogLimits(catalog: Pick<ModelCatalogResponse, "models">): Ma
 }
 
 /**
- * THE CONVERSATION MODEL CONTROL — dual-bound (owner, per-session models,
- * 2026-09-28). WITH a chatId (the in-session stats bar): the pills bind
- * THE SESSION'S OWN record — reads GET /api/chats/:id (its settings field;
- * a legacy unstamped record falls back to the strong slot's display,
- * exactly what the engine resolves), writes PUT /api/chats/:id/settings
- * (validated + level-clamped server-side). The session owns its model +
- * thinking level from birth; the strong slot never reaches it again.
+ * THE CONVERSATION THINKING CONTROL — dual-bound (owner, per-session
+ * models, 2026-09-28). The model pill that used to sit beside the
+ * thinking pill is RETIRED (owner, 2026-12-09: remove the model picker
+ * next to the dictate button — models are picked on the Settings →
+ * Agents slots and in the first-run setup dialog, never here). What
+ * remains is the thinking picker plus the dual-bound identity read that
+ * feeds onModelChange (the stats bar's context denominator and the
+ * Send availability guard):
  *
- * WITHOUT a chatId (the draft surfaces — home + /chat/new): the pills
- * bind the STRONG SLOT (reads the raw models section, GET /api/settings;
- * writes PUT /api/settings/models via composeSlotModel — the same seam
- * the settings Agent section and the SetupDialog write): picking there IS
- * changing the new-session default. Unpicked reads "—" (the
- * no-factory-fallback language: the UI never presents a default model).
+ * WITH a chatId (the in-session stats bar): binds THE SESSION'S OWN
+ * record — reads GET /api/chats/:id (its settings field; a legacy
+ * unstamped record falls back to the strong slot's display, exactly
+ * what the engine resolves), writes PUT /api/chats/:id/settings
+ * (validated + level-clamped server-side). The session owns its model
+ * + thinking level from birth; the strong slot never reaches it again.
+ * A level pick re-writes the record's CURRENT model alongside the new
+ * level — the model rides the record, it is never re-picked here.
+ *
+ * WITHOUT a chatId (the draft surfaces — home + /chat/new): binds the
+ * STRONG SLOT (reads the raw models section, GET /api/settings; writes
+ * PUT /api/settings/models via composeSlotModel — the same seam the
+ * settings Agent section and the SetupDialog write): a level pick here
+ * IS changing the new-session default's level. No model → the pill
+ * never opens (the no-factory-fallback language: the UI never presents
+ * a default model).
  */
 export function ModelControl({
 	chatId,
@@ -48,14 +59,15 @@ export function ModelControl({
 }: {
 	chatId?: string;
 	onModelChange?: (model: string | undefined) => void;
+	/** Standard mode renders no control at all (server-steered models). */
 	restricted?: boolean;
 }) {
-	const { catalog, refresh } = useModelCatalog();
+	const { catalog } = useModelCatalog();
 	const [models, setModels] = useState<ModelsSettings | undefined>();
 	// A successful read with no settings is a legacy session; undefined
 	// means no session record is known yet, not permission to inherit Strong.
 	const [session, setSession] = useState<{ settings?: ChatSettings }>();
-	const [open, setOpen] = useState<"model" | "thinking" | null>(null);
+	const [open, setOpen] = useState<"thinking" | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const containerRef = useRef<HTMLDivElement>(null);
 	const interactions = useInteractionLayers();
@@ -227,23 +239,17 @@ export function ModelControl({
 		[chatId, models, save, saveChat],
 	);
 
-	// Shortcut seams (keyboard wave A): ⌘K opens the model menu (the
-	// universal command convention); Shift+Tab cycles the thinking level
+	// Shortcut seam (keyboard wave A): Shift+Tab cycles the thinking level
 	// up the ladder (wrapping) — the owner's replacement for browser
-	// tab-focus. Both work from any focus, including mid-typing.
+	// tab-focus. Works from any focus, including mid-typing. (The model
+	// half of this seam — ⌘K opening the model menu — retired with the
+	// model pill, owner 2026-12-09; the registry action survives because
+	// plugin inputs still claim it for their own pickers.)
 	useEffect(() => {
+		// Standard mode hides the thinking control AND its shortcut: end users
+		// never see or steer a model (server-steered models, owner 2026-12-09).
+		// The registry action itself survives — plugin inputs still claim it.
 		if (restricted) return;
-		const onOpenPicker = () => {
-			if (!isInputShortcutScopeEligible(containerRef.current, interactions)) return;
-			setOpen("model");
-			setError(null);
-			refresh(); // mid-session key changes widen the menu (cache fix)
-		};
-		window.addEventListener("lh:kbd-open-model-picker", onOpenPicker);
-		return () => window.removeEventListener("lh:kbd-open-model-picker", onOpenPicker);
-	}, [refresh, interactions, restricted]);
-
-	useEffect(() => {
 		const onCycleThinking = () => {
 			if (!isInputShortcutScopeEligible(containerRef.current, interactions)) return;
 			if (levels.length === 0) return;
@@ -254,48 +260,23 @@ export function ModelControl({
 		};
 		window.addEventListener("lh:kbd-cycle-thinking", onCycleThinking);
 		return () => window.removeEventListener("lh:kbd-cycle-thinking", onCycleThinking);
-	}, [levels, effectiveLevel, effectiveProvider, effectiveId, apply, interactions]);
+	}, [levels, effectiveLevel, effectiveProvider, effectiveId, apply, interactions, restricted]);
 
-	// Selecting a model (click and Enter share one path): keep the
-	// thinking level only when the new model supports it — otherwise
-	// drop it (a carry-over would 400 at the server's catalog gate).
-	const pickModel = (m: ModelCatalogEntry) => {
-		// Auto-populate (chunk 2, owner: "populate everywhere"): a fresh pick
-		// ALWAYS writes a level — the STORED one rides as-is (the write clamps
-		// server-side when the new model doesn't support it; the signal
-		// re-reads and the clamped truth displays), and a record with no
-		// stored level populates the ordering's level. The unset state can
-		// never re-enter through this door. (The DERIVED display level never
-		// rides — it belongs to the OLD model; the fresh pick's level comes
-		// from the fresh model's own ladder.)
-		const nextLevel = populateLevel(storedLevel, m.supportedLevels);
-		apply(m.provider, m.id, nextLevel);
-	};
-
-	// Stale-while-revalidate on manual open too (⌘K covers the keyboard
-	// path above): the cached list shows instantly, the fresh federation
-	// swaps in when it lands.
-	const openMenu = (kind: "model" | "thinking") => {
-		setOpen((o) => (o === kind ? null : kind));
+	// The thinking menu's own open/close toggle (the model menu that
+	// used to share this seam retired with the pill, owner 2026-12-09).
+	const openMenu = () => {
+		setOpen((o) => (o === "thinking" ? null : "thinking"));
 		setError(null);
-		if (kind === "model") refresh();
 	};
+
+	// Standard mode: the control reports the effective model (the context
+	// denominator rides it) and renders NOTHING — no thinking pill, no menu.
+	if (restricted) return null;
 
 	return (
 		<div ref={containerRef} className="relative flex items-center gap-1.5" data-testid="model-control">
-			{!restricted && (
-				<Hint
-					label={effectiveId ? `${effectiveProvider ? `${effectiveProvider}:` : ""}${effectiveId}` : t("picker.modelSelectorAria")}
-					action="open-model-picker"
-					side="bottom"
-				>
-					<ModelPickerPill
-						data-testid="stats-model"
-						onClick={() => openMenu("model")}
-						aria-expanded={open === "model"}
-					>{effectiveId ? prettyModel(effectiveId) : "—"}</ModelPickerPill>
-				</Hint>
-			)}
+			{/* The model pill used to sit here (standard mode had already
+			    hidden it); retired unconditionally, owner 2026-12-09. */}
 			<Hint
 				// "Thinking" + its real shortcut via the registry (owner interlude
 				// 2026-09-25): ⇧⇥ cycles the level, so "Thinking (⇧⇥)" —
@@ -308,7 +289,7 @@ export function ModelControl({
 					data-testid="stats-thinking"
 					onClick={() => {
 						if (entry === undefined) return;
-						openMenu("thinking");
+						openMenu();
 					}}
 					aria-expanded={open === "thinking"}
 				>{effectiveLevel === undefined ? "—" : (THINKING_LABEL[effectiveLevel] ?? effectiveLevel)}</ModelPickerPill>
@@ -317,30 +298,6 @@ export function ModelControl({
 			{/* The shared dropdown body (extracted 2026-09-20): the agent
 			    settings' slot selects and the setup dialog use the exact same
 			    one. */}
-			{!restricted && open === "model" && (
-				<MenuShell
-					anchorRef={containerRef}
-					testid="model-menu" onClose={() => { setOpen(null); return "closed"; }}
-					preferredSide="up"
-					menuClass="flex w-[22rem] flex-col rounded-xl border bg-card p-2 text-xs shadow-xl"
-				>
-					{error && <div className="mb-1.5 text-destructive">{error}</div>}
-					<ModelMenuList
-						models={catalog?.models}
-						effectiveId={effectiveId}
-						effectiveProvider={effectiveProvider}
-						onPick={pickModel}
-						footer={
-							catalog && catalog.models.length === 0
-								? t("settings.agent.modelFooterEmpty")
-								: chatId
-									? t("picker.sessionModel")
-									: t("picker.strongTierFooter")
-						}
-					/>
-				</MenuShell>
-			)}
-
 			{open === "thinking" && (
 				<MenuShell
 					anchorRef={containerRef}

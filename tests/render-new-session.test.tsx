@@ -113,9 +113,11 @@ describe("DraftShell — the sessionless surface", () => {
 		);
 		// The chat composer, ready for the first message.
 		assert.ok(html.includes('data-testid="composer"'));
-		// Standard mode hides the model dropdown under the composer while keeping thinking control.
-		assert.ok(!html.includes('data-testid="stats-model"'));
-		assert.ok(html.includes('data-testid="stats-thinking"'));
+		// Standard mode exposes NO model surface at all (server-steered
+		// models, owner 2026-12-09): the model pill is retired and the
+		// thinking control is hidden with it.
+		assert.ok(!html.includes('data-testid="stats-model"'), "the model pill is retired");
+		assert.ok(!html.includes('data-testid="stats-thinking"'), "no thinking control in standard mode");
 		// No CTA by default: a configured surface stays quiet.
 		assert.ok(!html.includes('data-testid="setup-cta"'));
 		// The same empty state a fresh chat shows.

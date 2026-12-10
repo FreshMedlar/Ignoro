@@ -22,7 +22,7 @@ import { getBuiltinModels } from "@earendil-works/pi-ai/providers/all";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { piModels } from "../agent/models.ts";
 import { customProviderAvailable } from "./custom-provider.ts";
-import { syncIgnoroProvider } from "./ignoro-provider.ts";
+import { ignoroPricedModelIds, syncIgnoroProvider } from "./ignoro-provider.ts";
 import { chatGPTConnected, chatGPTModel, chatGPTModels, chatGPTStatus, refreshChatGPTModels } from "../agent/chatgpt-bridge.ts";
 import { NATIVE_SUBSCRIPTIONS } from "../core/contracts/subscriptions.ts";
 import { nativeSubscriptionId, nativeSubscriptionConnected, nativeSubscriptionModel, nativeSubscriptionModels, refreshSubscriptionModels } from "../agent/subscription-bridge.ts";
@@ -186,7 +186,15 @@ export function toModelDto(model: Model<Api>): ModelDto {
 		reasoning: model.reasoning,
 		input: [...model.input],
 		supportedLevels: getSupportedThinkingLevels(model),
-		cost: model.provider === CLAUDE_CODE_PROVIDER || model.provider === CUSTOM_PROVIDER.id || model.provider === IGNORO_PROVIDER.id ? null : {
+		// Ignoro models carry real upstream rates (published DeepSeek prices, kept
+		// in sync with ignoro-billing's catalog), so the menu prices them like any
+		// other provider instead of "Unpriced".
+		// A discovered proxy model carries no published rate (the proxy's
+		// /models reports limits, not prices): it is UNPRICED, never a
+		// "$0.00" claim. Only the seeds whose rates mirror ignoro-billing
+		// are priced, and a model the policy adds server-side may bill zero.
+		cost: model.provider === CLAUDE_CODE_PROVIDER || model.provider === CUSTOM_PROVIDER.id
+			|| (model.provider === IGNORO_PROVIDER.id && !ignoroPricedModelIds().has(model.id)) ? null : {
 			input: model.cost.input,
 			output: model.cost.output,
 			cacheRead: model.cost.cacheRead,

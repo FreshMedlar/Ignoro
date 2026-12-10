@@ -857,8 +857,6 @@ export const it: Record<MessageKey, string> = {
 	"picker.modelSelectorAria": "Selettore del modello",
 	"picker.thinkingLabel": "Ragionamento",
 	"picker.connectionError": "Impossibile contattare il server — riprova.",
-	"picker.sessionModel": "Il modello di questa sessione",
-	"picker.strongTierFooter": "Livello Potente — il predefinito per le nuove sessioni",
 	"picker.noLevelsForModel": "{model} non ha livelli di ragionamento.",
 	"picker.pickModelFirst": "Scegli prima un modello.",
 	"picker.levelsFooter": "I livelli che questo modello supporta davvero",

@@ -1,6 +1,6 @@
 # Context, caching, and costs
 
-Click the context/cost row beneath the composer to open **Session stats**. The context measurement, cache-hit rate, and dollar estimate answer different questions; none is a provider invoice or a guarantee about the next request.
+Click the context/cost row beneath the composer to open **Session stats**. The context measurement, cache-hit rate, and credits estimate answer different questions; none is a provider invoice or a guarantee about the next request.
 
 ## Conversation meter
 

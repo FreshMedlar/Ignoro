@@ -4,16 +4,18 @@ Download Ignoro from [GitHub Releases](https://github.com/FreshMedlar/Ignoro/rel
 
 ## Connect models
 
-Open **Settings → Providers** and configure a connection:
+Ignoro has no model settings to make. Sign in once with your Ignoro account (the setup dialog, or `IGNORO_API_KEY` in a source checkout) and start typing: there is no model picker, no provider list, and no per-model choice anywhere in the app.
+
+The Ignoro token service decides which model runs and tells the app at startup — the model can change server-side without a new app release. An offline start keeps using the last answer it received, so the app still opens and works without the network.
+
+**Development builds only.** Outside standard mode the provider surface is visible and the bullets below apply:
 
 - **Provider API keys:** use your own account and pay that provider's rates.
 - **Subscription connections:** ChatGPT, GitHub Copilot, and Grok use their respective sign-in flows and account limits. They do not silently fall back to API-key billing.
 - **[Claude Code](claude-code.md):** use a separately installed and authenticated CLI. Its own configuration controls routing and billing; this is not a subscription-only guarantee.
 - **[Custom endpoint](custom-providers.md):** connect one OpenAI-compatible server, including a local model server. Ignoro does not install or download models.
 
-Choose **Strong**, **Cheap**, and **Vision** models in Settings. There are no factory model selections. New sessions start with Strong; background roles use their assigned slots or role overrides. A model selected inside an existing session belongs to that session and does not change background-role choices.
-
-In the desktop setup dialog, a connected ChatGPT account can still have an unavailable model catalog. If setup reports that error, use **Retry** to reload the catalog once the connection recovers.
+In development builds, **Strong**, **Cheap**, and **Vision** are chosen in Settings, with no factory model selections; new sessions start with Strong and background roles use their assigned slots or role overrides.
 
 Optional web search supports Tavily, Brave, Exa, Firecrawl, and hosted Ollama search; configure a key for the engine you want to use. Research can still fetch known URLs without a search key. Dictation has its own engine selection below.
 

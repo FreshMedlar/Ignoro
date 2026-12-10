@@ -360,7 +360,7 @@ export function GraphCostControl({ costs }: { costs: GraphCostSummary }) {
 
 /**
  * The cost control's expanded panel: stage totals (extraction / audit —
- * dollars headline, tokens secondary) + the recent-runs list.
+ * credits headline, tokens secondary) + the recent-runs list.
  * Presentational: the fold happens server-side (core/cost-summary.ts);
  * dollars are inferred read-time, never stored. Cluster naming is GONE
  * from the panel (owner refinement round, 2026-09-24): labels are session
