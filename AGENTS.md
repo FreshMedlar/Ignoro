@@ -158,6 +158,15 @@ Procedure for pulling upstream in:
    package name, the `x-learnharness-*` headers (including the `X-LearnHarness-*`
    test spelling), the ChatGPT tool namespace, licence attribution and
    `docs/archive/`.
+   **Owner ruling 2026-12-10:** only shipped, user-visible copy and product
+   identity must read Ignoro. Maintainer/developer docs may name upstream —
+   agents learn which project that is from this file — and so may the lowercase
+   identifiers a learner never sees: `docs/plugin-architecture.md`'s
+   `learnharness.ai` feed address, the `Symbol.for("learnharness.*")` brands,
+   `application/x-learnharness-source`, the `.learnharness-<id>.tmp` update temp
+   name, the plugin package names and `learnharness-web` in
+   `scripts/sync-community-catalog.ts`. Do not re-report them as leaks; the
+   pass rewrites the CamelCase product name only.
 5. Regenerate what merges cannot: `docs/plugin-api/` (via
    `scripts/build-plugin-types.mjs` into a temp dir, then
    `scripts/build-plugin-api-reference.mjs` into `docs/plugin-api`), and after a

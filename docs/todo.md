@@ -341,6 +341,20 @@ call, not a bug.** `AGENTS.md:135-138` deliberately keeps
 Whether a package name is a "link pointing a user at LearnHarness" is a policy
 question for the owner.
 
+**G. The de-brand scope, ruled 2026-12-10.** Only shipped, user-visible copy and
+product identity read Ignoro. Maintainer/developer docs may name upstream — an
+agent learns which project that is from `AGENTS.md` — and so may the lowercase
+identifiers no learner ever sees: `docs/plugin-architecture.md:101` still names
+the `learnharness.ai` feed (stale about behaviour since C; accepted), the
+`Symbol.for("learnharness.*")` brands, `application/x-learnharness-source`, the
+`.learnharness-<id>.tmp` update temp name, the plugin package names
+(`@learnharness/flashcards`, `learnharness-{coding-questions,drawing-pad,
+rich-code-blocks,ui-showcase}`) and `learnharness-web` in
+`scripts/sync-community-catalog.ts`. They are recorded here so the next audit
+does not report them a third time. The pass itself rewrites the CamelCase
+product name only, which is why these lowercase forms never needed a script
+exemption.
+
 Method note: the earlier slim-down inventory (8 unused dependencies, 6 orphaned
 `docs/assets` images, 23 app-only dead exports, 33 unused i18n keys, 6
 unreferenced scripts) is approved by nobody yet and stays parked.
