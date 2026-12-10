@@ -55,6 +55,12 @@ queue lottery, not a fork-specific block.
 
 The retry loop (restart it — owner plan 2026-12-08, stopped for the night):
 
+Status 2026-12-10: the loop is running again. Attempts 2 and 3 of the day
+lost the same lottery (queue ~15 min, no runner, auto-cancel); attempt 4 is
+queued and a 20-minute cron loop in the owner's Vibe session re-runs only
+the failed mac job after each loss. The tag, the draft and its 6
+windows/linux assets are untouched.
+
 1. The tag `v0.8.0-ignoro.1` is pushed and the draft already holds the 6
    windows/linux assets. Do NOT re-push the tag or touch the draft.
 2. Re-run only the failed mac job — each invocation is a fresh, free

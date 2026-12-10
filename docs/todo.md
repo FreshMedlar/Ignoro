@@ -8,7 +8,10 @@ State: `main` carries the merged upstream v0.8.0 tree, the fork is renamed
 throughout, versions are `0.8.0-ignoro.1`. The first release is launched: the
 tag `v0.8.0-ignoro.1` is pushed and its draft holds the 6 windows/linux
 assets; only the mac job is pending GitHub's arm64 queue. Nothing is
-published.
+published. `main` also carries two shipped-in-spirit fixes the draft
+predates: the packaged connect callback (`9f9426e2`) and the standard-mode
+conversation-pin ruling (`136dc0c4`) — see §3.5. The proxy is deployed
+(2026-12-10) with SubQ leading and DeepSeek behind it, both live-verified.
 
 ## 1. Ship the first fork release — blocked on the macOS arm64 queue
 
@@ -25,10 +28,10 @@ published.
   credits display, model-surface retirement) each reddened the CI badge the
   same way — `Standalone (mac-arm64)` lost the same lottery with the same
   annotation; every real gate stayed green.
-- **2026-12-10: the retry loop is running again.** One `rerun --failed` is in
-  the queue and a 20-minute cron loop re-runs only the failed mac job each
-  time the lottery is lost — the tag and draft already exist and nothing is
-  re-pushed. The exact commands are §2 of
+- **2026-12-10: the retry loop is running again.** Attempts 2 and 3 lost
+  the lottery; attempt 4 is queued and the 20-minute cron loop keeps
+  re-running only the failed mac job each time it loses — the tag and draft
+  already exist and nothing is re-pushed. The exact commands are §2 of
   [release-todo.md](release-todo.md).
 - Once mac lands its 5 assets the draft holds 11, `Verify draft release` gates
   it automatically, and the human steps follow: review, write notes,
@@ -90,8 +93,12 @@ without a redeploy, and tests.
    /v1/model-policy` with a real token returns `subq-savant-1.4` first (no
    longer 404). The packaged app's connect flow is also verified end-to-end:
    the loopback callback 403'd in packaged builds until `9f9426e2` exempted
-   exactly that route from the desktop gate (that commit is local, unpushed,
-   and not in the `v0.8.0-ignoro.1` draft).
+   exactly that route from the desktop gate. **Later the same day:**
+   `DEEPSEEK_API_KEY` (empty since the first deploy — DeepSeek was never
+   actually configured, masked until now by the wallet 402) was set on the VPS
+   and verified live; the pool is SubQ-first with real DeepSeek failover.
+   Note: upstream answers `deepseek-chat` with model `deepseek-flash` —
+   DeepSeek's own aliasing; we bill per our catalog either way.
 3. **Done 2026-12-10 — SubQ live-verified through the deployed proxy** with
    the owner's key: a non-streaming chat turn, a streaming turn (SSE with
    `[DONE]`, reasoning deltas arriving before content), a function-calling
@@ -112,9 +119,10 @@ without a redeploy, and tests.
 5. **Ship the harness.** Version bump, tag, publish and test-install per
    AGENTS.md → *Release checklist*. Builds without the model-policy fetch fail
    closed to the seeds (`deepseek-flash`); the proxy has served the real policy
-   since the 2026-12-10 deploy. The `v0.8.0-ignoro.1` draft predates both the
-   model-surface work and the connect-callback fix, so the first published
-   release should be re-versioned (`0.8.0-ignoro.2`) — owner call.
+   since the 2026-12-10 deploy. The `v0.8.0-ignoro.1` draft predates the
+   model-surface work, the connect-callback fix (`9f9426e2`) AND the
+   conversation-pin ruling (`136dc0c4`), so the first published release
+   should be re-versioned (`0.8.0-ignoro.2`) — owner call.
 6. **Open item, plugin surfaces.** `components/plugin-model-picker.tsx` still
    renders model and thinking pickers when a plugin asks for one, and plugin UI
    is out of the localization/standard-mode scope by owner ruling. If plugin
@@ -155,6 +163,23 @@ AGENTS.md.
 Per upstream release tag, one week after upstream tags it. The procedure,
 including `npm run debrand`, the regeneration steps and the verification
 commands, is in AGENTS.md under *Upstream merges and the de-brand pass*.
+
+## 7. Test-isolation leakage into the dev data dir
+
+Discovered 2026-12-10 during the pin-fixture migration: some test files
+statically imported store/config modules, hoisting them above their
+`LH_DATA_DIR` env seam, so their fixtures wrote into the repo-root `data/`
+(the dev data dir) instead of their scratch dirs. Over time that leaked ~850
+fixture chat files, job records, and a test-written `settings.json` (last
+hold: `github-copilot-subscription/claude-fable-5`). The holes are fixed in
+every file the migration touched (all runtime imports now follow the seam,
+`cache-retention` discipline), but:
+
+- the leaked artifacts are still in `data/` — a cleanup pass must be
+  careful: the dev's real chats live in the same tree, so match fixture
+  names/patterns, never bulk-delete;
+- other test files outside the migration may still leak — sweep the suite
+  for static imports that resolve `config.ts` before the env seam.
 
 ## Not our problem
 
