@@ -205,8 +205,18 @@ targets (`{model, reasoning}` each, additive under version 1), and `withPolicy`
 applies the site's model per tier/role while keeping the record's level when the
 site names none — so the connect default's `low` now reaches the engine.
 `cacheRetention` is preserved too. Tests in `tests/model-policy.test.ts` pin
-each case. **Still to do in `ignoro-billing`:** the `/v1/model-policy` payload
-and the admin section that writes it.
+each case.
+
+**Done in `ignoro-billing` (2026-12-10, commit `2a264c8`, deployed):** the
+payload serves optional `slots`/`roles` targets under the same version 1, and
+the dashboard gained a **Models** admin tab (`ADMIN_EMAILS`-gated, session
+only) that sets the model and reasoning of each tier and each background role,
+with `GET/PUT/DELETE /model-policy` behind it. `scripts/model_policy.py` still
+reorders and now keeps the targets instead of wiping them. Verified live:
+`/health` 200, the tab ships in `/app`, and the deployed `/v1/model-policy`
+parses in the harness and resolves `strong→subq/high`,
+`cheap→subq/low` (the site's level, not `medium`), `vision→off`,
+`auditor→deepseek-v4-pro/xhigh`. 128 billing tests green.
 
 **B. The shipped flashcards core plugin still shows a model picker and a
 thinking picker.** `settings-dialog.tsx:278` keeps core plugins visible in
