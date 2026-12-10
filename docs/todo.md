@@ -185,9 +185,10 @@ Three traps met during that merge, worth knowing before the next one:
   `~/.config/LearnHarness`" became "the original Ignoro app and its
   `~/.config/Ignoro`", which is false — plus "LearnHarness endpoints are gone
   from shipped code" became "Ignoro endpoints", which inverts the meaning.
-  They were restored by hand. The script's scope needs the owner's ruling
-  (skip `docs/todo.md`, or skip rewritten-identifier contexts) before the next
-  sync, or the same three sentences need restoring again.
+  They were restored by hand. **Owner ruling 2026-12-10:** the script skips
+  `docs/todo.md` from now on (it is hand-written for exactly these sentences);
+  the other docs are still rewritten, so prose naming the original installation
+  belongs in this file, not in a guide.
 - **After an upstream plugin-API change, regenerate all four `.sdk` copies**,
   not just the plugin whose sources use the new members:
   `cd plugins/<name> && node ../../scripts/build-plugin-types.mjs .sdk` for

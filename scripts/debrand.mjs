@@ -35,6 +35,12 @@ const SKIP = [
 	// they must be able to name upstream and spell out the identifier map.
 	/^AGENTS\.md$/,
 	/^scripts\/debrand\.mjs$/,
+	// The open-work list records what this fork did and why. Some of its
+	// sentences name the ORIGINAL LearnHarness installation and the upstream
+	// endpoints we removed; renaming those turns them into false statements
+	// ("the original Ignoro app and its ~/.config/Ignoro", "Ignoro endpoints
+	// are gone from shipped code"), so this file is written by hand.
+	/^docs\/todo\.md$/,
 	/^docs\/archive\//,
 	/^\.next\//,
 	/^node_modules\//,
