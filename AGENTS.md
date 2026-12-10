@@ -223,6 +223,10 @@ records the loopback port, the window and the updater's result.
   in the repo-root `data/`**, because `npm run dev` starts the server without
   `LH_DATA_DIR`
 - Web dev mode: repo-root `data/`
+- `npm test` never writes there: the test script points `LH_DATA_DIR` at a fresh
+  temporary directory, so a suite that forgets the per-file seam (set the
+  variable before the first import that loads `config.ts`, then `await import()`
+  the app modules) cannot pollute the dev tree
 - `~/.config/LearnHarness` belongs to the original LearnHarness installation —
   **never touch it**, see *The original LearnHarness on this machine* above
 

@@ -150,41 +150,7 @@ one upstream test needed a standard-mode fallback (see the traps below).
   reason; a guide naming the original app gets rewritten into a false sentence.
   See `scripts/rebrand/README.md`.
 
-## 5. Some tests wrote their data into the developer's data folder
-
-**The short version.** Tests are supposed to write into a throwaway folder. Some
-wrote into the same folder you do: the repo's `data/`. Their fake chats and jobs
-are still in there, mixed with your real ones, and a settings file a test wrote
-is what the dev app now reads at startup.
-
-**Why it happened.** The app decides where data lives once, when `config.ts`
-loads, by reading the `LH_DATA_DIR` environment variable. A test can only point
-that at a temporary folder if it sets the variable *before* anything loads
-`config.ts`. Some tests loaded the app's code first and set the variable
-afterwards, so the app had already picked `data/` — and the test's writes went
-there. No test failed: it looked normal, it just wrote to the wrong place.
-
-**What is left behind (2026-12-10).** 877 files in `data/chats`, 510 in
-`data/jobs`, and `data/settings.json`, which currently pins the strong slot to
-`github-copilot-subscription/claude-fable-5` — a model nobody here chose. That
-record being there means `npm run dev` can start up carrying a test's settings.
-
-**a) Delete the test leftovers — carefully.** Your real chats sit in the same
-directory, so never wildcard-delete. Sort by the model name inside each chat:
-test leftovers carry ids that only the suite uses (`claude-fable-5`, `faux-1`,
-`test`, `unknown:unpriced`, the `github-copilot-subscription/…` prefix) while a
-real chat from this build carries the proxy's `deepseek-…`. Copy anything
-ambiguous aside before removing it.
-
-**b) Find the other tests with the same mistake.** A test is wrong if it sets
-`LH_DATA_DIR` but also *statically* imports `config.ts`, `src/store/*` or
-`src/server/*` — those imports run before the variable is set. To audit:
-`git grep -l LH_DATA_DIR -- 'tests/*.ts'`, then in each file check whether those
-imports are static or reached through `await import()` afterwards. The fix is
-the pattern at the top of `tests/chat-birth-stamp.test.ts`: set the variable
-first, then import the app dynamically.
-
-## 6. Fork audit — one question left for the owner
+## 5. Fork audit — one question left for the owner
 
 **Where it sits:** not the community catalogue. Browse, its feed and the 503 in
 this build are finding C, which is closed. This is the **plugin authoring**
@@ -215,7 +181,7 @@ The consequences of each answer:
 Findings A–E are fixed and G is ruled; their evidence is in git history and in
 `scripts/rebrand/README.md`.
 
-## 7. `/download` verification — blocked until a release publishes
+## 6. `/download` verification — blocked until a release publishes
 
 `ignoro-billing`'s `static/download.html` has three buttons — *Scarica per
 Windows / macOS / Linux* — all pointing at
