@@ -973,4 +973,5 @@ export const it: Record<MessageKey, string> = {
 	"chat.thinkingBadge": "RAGIONAMENTO…",
 	"chat.retrying": "Nuovo tentativo…",
 	"chat.wentWrong": "Qualcosa è andato storto: {message}",
+	"chat.aiNotice": "Le risposte sono generate dall'IA e possono essere errate. Verifica ciò che conta.",
 };

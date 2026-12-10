@@ -89,20 +89,32 @@ export function ChatSessionComposer({
 	}, [onChange]);
 
 	return (
-		<Composer
-			busy={busy}
-			value={draft}
-			onChange={applyDraft}
-			onSend={onSend}
-			onStop={onStop}
-			canSend={canSend}
-			autoFocus={autoFocus}
-			inputRef={inputRef}
-			onEscape={onEscape}
-			placeholder={placeholder ?? t("composer.placeholder")}
-			nextProblem={nextProblem}
-			onNext={onNext}
-		/>
+		<>
+			<Composer
+				busy={busy}
+				value={draft}
+				onChange={applyDraft}
+				onSend={onSend}
+				onStop={onStop}
+				canSend={canSend}
+				autoFocus={autoFocus}
+				inputRef={inputRef}
+				onEscape={onEscape}
+				placeholder={placeholder ?? t("composer.placeholder")}
+				nextProblem={nextProblem}
+				onNext={onNext}
+			/>
+			{/* AI-generated-output notice (owner, 2026-12-10): the billing
+			    dashboard states this already; the app, where answers actually
+			    appear, had no equivalent. It lives under the message box so it is
+			    visible for the whole conversation. */}
+			<p
+				data-testid="ai-output-notice"
+				className="px-3 pb-2 pt-0.5 text-center font-ui text-[11px] leading-snug text-muted-foreground"
+			>
+				{t("chat.aiNotice")}
+			</p>
+		</>
 	);
 }
 

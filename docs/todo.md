@@ -315,6 +315,44 @@ Method note: the earlier slim-down inventory (8 unused dependencies, 6 orphaned
 `docs/assets` images, 23 app-only dead exports, 33 unused i18n keys, 6
 unreferenced scripts) is approved by nobody yet and stays parked.
 
+## 9. Follow-ups handed over from `ignoro-billing` (2026-12-10)
+
+Both were tracked there (`docs/ops/launch-gaps.md` 13/15,
+`docs/ops/open-steps.md`) as belonging to THIS repo.
+
+**a) In-app AI-generated-output notice — done.** The billing dashboard footer
+already said answers are AI-generated and can be wrong; the app, where answers
+actually appear, had nothing. Owner ruling on placement: directly **under the
+composer**, visible for the whole conversation. `ChatSessionComposer` renders it
+inside the dock shell (`data-testid="ai-output-notice"`), keyed as
+`chat.aiNotice` in `en.ts` and `it.ts` — "Answers are AI-generated and can be
+wrong. Check anything important." / "Le risposte sono generate dall'IA e possono
+essere errate. Verifica ciò che conta." Pinned by `tests/ai-notice.test.tsx`
+(both languages, direct sibling of the composer, no control inside it). It is
+text only: no link, no dismissal, no per-message repetition.
+
+**b) `/download` link verification — blocked, nothing to check yet.**
+`ignoro-billing`'s `static/download.html` has three buttons — *Scarica per
+Windows / macOS / Linux* — all pointing at
+`https://github.com/FreshMedlar/Ignoro/releases`. Verified 2026-12-10 via the
+GitHub API: **0 releases** exist, so all three land on an empty releases page
+(only the tag `v0.8.0-ignoro.1` exists, from the unshipped draft).
+
+One correction to the hand-over note: it says CI is blocked by the Actions
+allowlist, but `docs/release-todo.md` §1 records that as **resolved and
+verified** on 2026-12-07 (`allowed_actions: all`). The open blocker is §2 — the
+`mac-arm64` job never being assigned a runner — plus the re-versioning decision.
+
+Checklist for the day the first `v0.8.0-ignoro.n` publishes:
+1. `curl -s https://api.github.com/repos/FreshMedlar/Ignoro/releases/latest`
+   returns `draft: false` and 11 assets.
+2. Each of the three buttons resolves (they share one URL, so this is one check
+   of the page plus three of its contents): a Windows `.exe`, a macOS `.dmg`
+   (arm64), and Linux `.AppImage` + `.deb`.
+3. The release notes name the version and the upstream release it carries.
+4. If any platform's artifact is missing, `static/download.html` in the billing
+   repo must say so rather than link to a page that cannot fulfill it.
+
 ## Not our problem
 
 The pull requests that appear in GitHub's UI from time to time belong to
