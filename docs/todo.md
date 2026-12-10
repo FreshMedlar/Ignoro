@@ -5,69 +5,76 @@ the one remaining Italian click-through live in
 [i18n-todo.md](i18n-todo.md); process rules live in `AGENTS.md`.
 
 State: `main` carries the upstream `a37193d6` merge (23 commits, deliberately
-ahead of a tag) on top of the `0.8.0-ignoro.1` tree, renamed throughout; the
-tagged commit is `7b12a32f` (`release: prepare 0.8.0-ignoro.2`). Two draft
-releases exist and nothing is published: `v0.8.0-ignoro.1` (6 of 11 assets,
-superseded) and `v0.8.0-ignoro.2` (6 of 11 assets).
+ahead of a tag) on top of the `0.8.0-ignoro.1` tree, renamed throughout. Three
+drafts exist and nothing is published: `v0.8.0-ignoro.1` and `v0.8.0-ignoro.2`
+(6 of 11 assets each, superseded) and `v0.8.0-ignoro.3`, the one that ships.
 
-## 1. Ship the first fork release — blocked on a macOS signing bug in the workflow
 
-The macOS arm64 queue is no longer the blocker. Run `48620184388` (tag
-`v0.8.0-ignoro.2`) lost the queue on attempts 1–5 — queued exactly ~15 minutes,
-`runner_name` empty, 0 steps, cancelled by GitHub's arm64 capacity shortage —
-but attempt 6 (2026-12-10 20:40 UTC) **got a runner**, ran 20 steps and failed
-in `macOS release → draft (signed when Apple secrets exist)`.
+## 1. Ship the first fork release — cut `v0.8.0-ignoro.3`
 
-**The real failure:** with no Apple secrets configured, the job takes its
-unsigned branch and exports `CSC_LINK: ${{ secrets.MAC_CSC_LINK }}` — the
-**empty string**. electron-builder's `getCscLink()` skips only null/undefined,
-so `""` is accepted as a certificate path; `resolveCscLinkPath("")` resolves it
-against the project dir and `importCertificate` throws
-`⨯ /Users/runner/work/Ignoro/Ignoro not a file`. The preceding "empty password
-will be used for code signing" line comes from the same code path
-(`getCscPassword()`), not a second problem. Every retry reproduces it, so
-retrying is pointless until one of the routes below is taken.
+Owner decision (2026-12-10): **ship macOS unsigned** rather than pay Apple's
+$99/year now; signing stays on the table in §2 and needs no code change when
+it happens.
 
-Routes, cheapest first:
+Why a third tag instead of re-running `.2`: the mac job in run `48620184388`
+(re-tag `v0.8.0-ignoro.2`) finally got a `macos-26` runner on attempt 6 and
+failed in `macOS release → draft` because GitHub exports an absent secret as
+the **empty string**: electron-builder's `getCscLink()` skips only
+null/undefined, so `CSC_LINK=""` was taken as a certificate path,
+`resolveCscLinkPath("")` resolved to the project dir, and `importCertificate`
+threw `⨯ …/Ignoro not a file`. `unset CSC_LINK CSC_KEY_PASSWORD APPLE_*` in the
+unsigned branch of `.github/workflows/release.yml` fixes it, but a re-run
+replays the *tagged* commit's workflow file — so the fix only takes effect on a
+new tag.
 
-1. **Add the five Apple secrets (§2).** `CSC_LINK` then carries the base64
-   `.p12`, the signed + notarized path runs, and secrets are read at run time —
-   so a plain `gh run rerun 48620184388 -R FreshMedlar/Ignoro --failed` picks
-   them up against the *same* tagged commit. No re-tag, and the only route that
-   also yields a Gatekeeper-friendly mac app.
-2. **Build the mac artifacts on the owner's Mac**, upload them to the draft,
-   then re-run only `Verify draft release`: `git checkout v0.8.0-ignoro.2`,
-   `npm ci`, `npm run plugins:setup`, then
-   `CSC_IDENTITY_AUTO_DISCOVERY=false npm run desktop:dist` (unsigned) or the
-   script's signed/notarized default; upload dmg + blockmap, updater zip +
-   blockmap and `latest-mac.yml` with
-   `gh release upload v0.8.0-ignoro.2 dist/Ignoro-0.8.0-ignoro.2-arm64.dmg …`,
-   then `gh run rerun 48620184388 -R FreshMedlar/Ignoro --job <verify job id>`.
-   Unsigned, so mac users right-click → Open.
-3. **Fix the workflow and cut `v0.8.0-ignoro.3`.** The durable fix is one line
-   in the unsigned branch of `.github/workflows/release.yml`: `unset CSC_LINK
-   CSC_KEY_PASSWORD` before `npx electron-builder`, because an absent secret
-   must not be exported as an empty variable. A re-run replays the *tagged*
-   commit's workflow file, so this only takes effect on the next tag.
+Remaining steps:
 
-`Verify draft release` has still never run — it needs all 11 assets. After a
-green run the human-only steps are AGENTS.md's release checklist: review the
-draft, write notes, **Publish**, test-install an artifact, keep the repo public.
-The auto-updater reports `No published versions on GitHub` while only drafts
-exist, which is correct; `allowPrerelease` is set, so `-ignoro.N` builds are
-offered once a release exists.
+1. Push `.github/workflows/release.yml` + the `0.8.0-ignoro.3` version bump to
+   `main`, then push the annotated tag `v0.8.0-ignoro.3` (AGENTS.md checklist;
+   the gates job hard-fails when the tag ≠ `v` + `package.json` version).
+2. `Package (mac-arm64)` may still lose GitHub's arm64 queue — it is capacity
+   roulette, roughly one runner per six attempts on 2026-12-10, each failed
+   attempt costing ~15 minutes with no log. Retry with
+   `gh run rerun <run-id> -R FreshMedlar/Ignoro --failed` (the `-R` is
+   mandatory) until the job actually acquires a runner.
+3. `Verify draft release` needs all 11 assets; it has never run yet.
+4. **Human-only:** review the draft, write the release notes, **Publish**,
+   test-install an artifact. Then delete the superseded `v0.8.0-ignoro.1` and
+   `v0.8.0-ignoro.2` drafts *and their tags* (needs the owner's explicit OK —
+   deleting a tag is not cleanup we do unasked), and tick §6.
 
-## 2. Official macOS releases (signing + notarization) — the cheapest unblock for §1
+What unsigned means for mac users (verified 2026-12-10): Gatekeeper blocks the
+first launch and macOS 15+ has **no Control-click bypass** — they must try
+once, then System Settings → Privacy & Security → *Open Anyway*, or run
+`xattr -dr com.apple.quarantine /Applications/Ignoro.app`. Auto-update is dead
+(Electron: "your application must be signed for automatic updates on macOS"),
+so each release is a fresh download. The microphone grant has no stable signing
+identity to attach to, so macOS re-asks after a reinstall. Untested: the
+`electronLanguages: [en]` trim rewrites files inside the signed-in
+frameworks, which on arm64 can invalidate their signatures — if the unsigned
+app dies at launch instead of merely being blocked, drop that trim for unsigned
+builds.
 
-Windows/Linux are unaffected and macOS builds run unsigned; this is only for a
-Gatekeeper-friendly, auto-updating mac app.
+
+## 2. macOS signing + notarization — deferred, nothing to do until the owner decides
+
+Windows/Linux are unaffected and macOS ships unsigned; this is only for a
+Gatekeeper-friendly, auto-updating mac app. It needs no code change: the
+workflow already switches paths when the five secrets exist.
 
 1. Join the [Apple Developer Program](https://developer.apple.com/programs)
-   ($99 USD/year).
-2. Create a **Developer ID Application** certificate (Xcode → Settings →
-   Accounts → team → Manage Certificates → + → Developer ID Application).
-3. Export it as a `.p12` and add five secrets under **Settings → Secrets and
-   variables → Actions**:
+   ($99 USD/year) — there is no free tier that can sign or notarize for
+   distribution outside the App Store.
+2. Create a **Developer ID Application** certificate. No Mac is needed for the
+   rest of this: generate the key and CSR with `openssl req -new -newkey
+   rsa:2048 -nodes -keyout devid.key -out devid.csr`, upload `devid.csr` at
+   developer.apple.com → Certificates, Identifiers & Profiles → Certificates →
+   + → Developer ID Application (Account Holder/Admin role required), download
+   the `.cer`, and build the `.p12` from it plus the Developer ID G2
+   intermediate. Xcode → Manage Certificates does the same thing if a Mac is at
+   hand.
+3. Add five secrets under **Settings → Secrets and variables → Actions**
+   (or `gh secret set <name> -R FreshMedlar/Ignoro`):
 
    | Secret | Value |
    |---|---|
@@ -77,12 +84,15 @@ Gatekeeper-friendly, auto-updating mac app.
    | `APPLE_APP_SPECIFIC_PASSWORD` | app-specific password from [appleid.apple.com](https://appleid.apple.com) → Sign-In and Security |
    | `APPLE_TEAM_ID` | 10-character Team ID (developer.apple.com → Membership) |
 
-4. That is all — the release workflow detects the five secrets and runs the
-   signed + notarized path; hardened runtime and entitlements are already in
-   `electron-builder.yml`. Notarization can take ~2 hours.
+4. That is all — a re-run then takes the signed + notarized path against the
+   same tag, no re-tag: `getCscLink()` sees a non-empty `CSC_LINK`, hardened
+   runtime and entitlements are already in `electron-builder.yml`, and
+   notarization adds up to ~2 hours. Do not set `MAC_CSC_LINK` to an empty
+   value: an empty secret is exported as `""`, which electron-builder reads as
+   a certificate *path* (§1).
 
-Until then, unsigned mac users must right-click → Open, and mac auto-update is
-not meaningful.
+Until then mac users hit Gatekeeper on first launch (System Settings →
+Privacy & Security → *Open Anyway*) and mac auto-update is not meaningful.
 
 ## 3. Local install on this machine
 
@@ -108,8 +118,9 @@ because upstream has tagged nothing since `v0.8.0` (2026-12-05), which
 (+5464/−567), 15 new, none deleted, 11 conflicts out of 27 files both sides had
 touched. Nothing is pending until upstream tags again, and our release number
 then needs an upstream version to borrow — upstream `v0.9.0` would make our next
-release `0.9.0-ignoro.1`; `0.8.0-ignoro.2` would name a `0.8.0` the tree no
-longer matches.
+release `0.9.0-ignoro.1`. The `0.8.0-ignoro.2`/`.3` numbers taken on 2026-12-10
+were the owner's call: they still name the `v0.8.0` upstream release this fork
+descends from, even though the tree carries the untagged `a37193d6` merge.
 
 **Sizing the next one before touching the tree.**
 
