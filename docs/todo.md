@@ -270,16 +270,18 @@ policy at `backend.cjs:229` — is deleted, with stored pins stripped on open.
 Generation reads `catalog.slots.cheap` only, so the cheap slot in the site's
 Models tab is the one and only choice.
 
-**C. LearnHarness endpoints are live in shipped code.**
-`src/core/community-catalog.ts:1-3` carries
-`https://learnharness.ai/community-plugins.json`, the upstream security
-advisories URL and an `awesome-learnharness` credit list;
-`components/settings/community-plugin-browser.tsx:201` links an upstream
-README-licences file. Nothing fires at startup — the fetch lives behind
-`communityPluginCatalog.list` (`src/server/community-plugin-catalog.ts:48`),
-reachable only from the Community-plugins section that standard mode hides. But
-dev builds keep that section, and §4 above plans to unhide it, at which point
-first Browse contacts upstream. The contract forbids exactly that.
+**C. LearnHarness endpoints are gone from shipped code.** Fixed 2026-12-10 by
+owner ruling (neutralise, don't delete the machinery): the three upstream
+addresses — the `learnharness.ai` feed, the upstream security-advisory form and
+the upstream credits list — are deleted, along with a fourth the audit missed,
+`communityListingReport`'s upstream issue form, and the "README licenses" link
+that pointed at the same host. The catalog now takes an optional `feedUrl`
+(`createCommunityPluginCatalog`) and this build passes none, so Browse answers
+503 "No community plugin catalogue is configured in this build." and contacts
+nobody — pinned by a test that asserts the refusal *and* an empty fetch list.
+The `community-plugin-credit` line and both reporting links left the UI; the
+plugin's own Source/Plugin bugs links remain. Nothing else in `src/`,
+`components/` or `app/` carries an upstream URL.
 
 **D. Onboarding docs route users into screens standard mode deleted.**
 `README.md:16,27` and `docs/getting-started.md:34` point at

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { COMMUNITY_FEED_LIMIT, COMMUNITY_FEED_URL, COMMUNITY_README_IMAGE_LIMIT, COMMUNITY_README_LIMIT, COMMUNITY_README_MARKDOWN_LIMIT, COMMUNITY_ZIP_LIMIT, communityReadmeAsset, communityRepositoryFile, communityReleaseAsset, compatibleCommunityRelease, isCommunityReadmeImagePath, parseCommunityFeed, parseCommunityReadme, REPOSITORY_PATTERN, SHA256_PATTERN, type CommunityListing, type CommunityOffer, type CommunityRelease } from "../core/community-catalog.ts";
+import { COMMUNITY_FEED_LIMIT, COMMUNITY_README_IMAGE_LIMIT, COMMUNITY_README_LIMIT, COMMUNITY_README_MARKDOWN_LIMIT, COMMUNITY_ZIP_LIMIT, communityReadmeAsset, communityRepositoryFile, communityReleaseAsset, compatibleCommunityRelease, isCommunityReadmeImagePath, parseCommunityFeed, parseCommunityReadme, REPOSITORY_PATTERN, SHA256_PATTERN, type CommunityListing, type CommunityOffer, type CommunityRelease } from "../core/community-catalog.ts";
 import { PLUGIN_API_VERSION, PLUGIN_ID_PATTERN, parsePluginManifest } from "../core/plugins.ts";
 import { PluginHostError } from "./plugin-host.ts";
 import { readCommunityPluginZip } from "./community-plugin-zip.ts";
@@ -41,11 +41,19 @@ async function boundedBytes(fetcher: typeof fetch, url: string, limit: number, s
 	throw new Error("Too many release redirects");
 }
 
-export function createCommunityPluginCatalog(deps: { fetch?: typeof fetch; getHost(): Promise<Host>; appVersion: string; coreIds: readonly string[] }) {
+export function createCommunityPluginCatalog(deps: { fetch?: typeof fetch; getHost(): Promise<Host>; appVersion: string; coreIds: readonly string[]; feedUrl?: string }) {
 	const fetcher = deps.fetch ?? fetch;
+	/** The feed address, or a refusal: no build contacts a catalogue it was not given. */
+	function feedUrl(): string {
+		if (!deps.feedUrl) throw new PluginHostError(503, "No community plugin catalogue is configured in this build.");
+		return deps.feedUrl;
+	}
 	async function feed(signal: AbortSignal) {
+		// Resolved outside the try: "not configured" answers for itself, while an
+		// unreachable feed reports the generic outage below.
+		const url = feedUrl();
 		try {
-			const bytes = await boundedBytes(fetcher, COMMUNITY_FEED_URL, COMMUNITY_FEED_LIMIT, AbortSignal.any([signal, AbortSignal.timeout(10_000)]));
+			const bytes = await boundedBytes(fetcher, url, COMMUNITY_FEED_LIMIT, AbortSignal.any([signal, AbortSignal.timeout(10_000)]));
 			return parseCommunityFeed(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)), deps.coreIds);
 		} catch { throw new PluginHostError(503, "The community plugin catalog is unavailable. Try again later."); }
 	}
@@ -121,7 +129,7 @@ export function createCommunityPluginCatalog(deps: { fetch?: typeof fetch; getHo
 				const signal = AbortSignal.any([request.signal, AbortSignal.timeout(10_000)]);
 				if (release.readme) return json(await pinnedDocumentation(listing, release, signal));
 				// Transitional feeds may still supply the original website snapshot.
-				const bytes = await boundedBytes(fetcher, communityReadmeAsset(id, release.sha256), COMMUNITY_README_LIMIT, signal);
+				const bytes = await boundedBytes(fetcher, communityReadmeAsset(feedUrl(), id, release.sha256), COMMUNITY_README_LIMIT, signal);
 				const snapshot = parseCommunityReadme(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)));
 				if (snapshot.repository !== listing.repository) throw new Error("README source does not match catalog");
 				return json(snapshot);

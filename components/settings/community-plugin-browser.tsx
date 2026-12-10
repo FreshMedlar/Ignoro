@@ -9,7 +9,7 @@ import { usePlugins } from "@/components/plugins";
 import { CatalogReadmeMarkdown } from "@/components/passive-markdown";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { COMMUNITY_CREDIT_URL, COMMUNITY_SECURITY_URL, communityListingReport, communityReadmeBase, communityReadmeImagePath, communitySource, type CommunityOffer, type CommunityReadme } from "@/src/core";
+import { communityReadmeBase, communityReadmeImagePath, communitySource, type CommunityOffer, type CommunityReadme } from "@/src/core";
 import { PluginEnableControls } from "./plugin-enable-controls";
 
 export const pluginLinkClass = "underline underline-offset-2 hover:text-foreground";
@@ -118,7 +118,6 @@ export function CommunityPluginBrowser({ onClose, onInstall, onUninstall, onOpen
 						</button>;
 					})}
 				</div>
-				<p className="mt-auto shrink-0 text-xs text-muted-foreground" data-testid="community-plugin-credit">Seeded from <a className={pluginLinkClass} href={COMMUNITY_CREDIT_URL} target="_blank" rel="noreferrer">RA!DEN's awesome list</a>. Thanks to the plugin authors.</p>
 			</div>
 		</div>
 		{selected && <section id={detailId} aria-label={`Details for ${selected.listing.name}`} data-testid="community-plugin-details" className="flex min-h-0 min-w-0 flex-1 flex-col border-t border-border md:border-t-0">
@@ -166,8 +165,6 @@ function PluginDetails({ offer, plugin, operation, actionCurrent, onInstall, onU
 			<div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
 				<a className={pluginLinkClass} href={source} target="_blank" rel="noreferrer">Source</a>
 				<a className={pluginLinkClass} href={`${source}/issues`} target="_blank" rel="noreferrer">Plugin bugs</a>
-				<a className={pluginLinkClass} href={communityListingReport(listing)} target="_blank" rel="noreferrer">Listing problem</a>
-				<a className={pluginLinkClass} href={COMMUNITY_SECURITY_URL} target="_blank" rel="noreferrer">Report security issue</a>
 			</div>
 		</header>
 		{release && <PluginReadme key={`${listing.id}/${listing.repository}/${release.sha256}/${release.readme?.commit ?? "snapshot"}/${release.readme?.path ?? ""}`} id={listing.id} sha256={release.sha256} />}
@@ -192,12 +189,11 @@ function PluginReadme({ id, sha256 }: { id: string; sha256: string }) {
 	if (snapshot.markdown === null) return <p className="text-sm text-muted-foreground">No README snapshot available. See the plugin source.</p>;
 	const source = { commit: snapshot.commit, path: snapshot.path };
 	const baseHref = communityReadmeBase(snapshot.repository, source);
-	const pinnedGithub = snapshot.images !== undefined;
 	return <div data-testid="community-plugin-readme" className="min-w-0 break-words space-y-4">
 		<CatalogReadmeMarkdown markdown={snapshot.markdown} baseHref={baseHref} imageHref={value => {
 			const path = communityReadmeImagePath(snapshot.repository, source, value);
 			if (path && snapshot.images?.includes(path)) return `/api/plugin-catalog/${encodeURIComponent(id)}/image?${new URLSearchParams({ sha256, repository: snapshot.repository, commit: source.commit, readmePath: source.path, path })}`;
 		}} />
-		<p className="text-xs text-muted-foreground"><a className={pluginLinkClass} href={baseHref} target="_blank" rel="noreferrer">README source</a>{!pinnedGithub && <> · <a className={pluginLinkClass} href="https://learnharness.ai/community-plugins/README-LICENSES.txt" target="_blank" rel="noreferrer">README licenses</a></>}</p>
+		<p className="text-xs text-muted-foreground"><a className={pluginLinkClass} href={baseHref} target="_blank" rel="noreferrer">README source</a></p>
 	</div>;
 }

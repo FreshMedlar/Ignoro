@@ -6,8 +6,11 @@ import * as path from "node:path";
 import { tmpdir } from "node:os";
 import { test, type TestContext } from "node:test";
 import { crc32, deflateRawSync } from "node:zlib";
-import { COMMUNITY_FEED_URL, COMMUNITY_README_IMAGE_LIMIT, COMMUNITY_README_LIMIT, COMMUNITY_README_MARKDOWN_LIMIT, communityReadmeAsset, communityReadmeImagePath, communityRepositoryFile, communityListingReport, compatibleCommunityRelease, parseCommunityFeed, parseCommunityReadme, type CommunityRelease } from "../src/core/community-catalog.ts";
+import { COMMUNITY_README_IMAGE_LIMIT, COMMUNITY_README_LIMIT, COMMUNITY_README_MARKDOWN_LIMIT, communityReadmeAsset, communityReadmeImagePath, communityRepositoryFile, compatibleCommunityRelease, parseCommunityFeed, parseCommunityReadme, type CommunityRelease } from "../src/core/community-catalog.ts";
 import { createCommunityPluginCatalog } from "../src/server/community-plugin-catalog.ts";
+
+/** The feed this build would need to be configured with; nothing ships one. */
+const FEED_URL = "https://catalogue.example/community-plugins.json";
 import { communityReadmeReferences } from "../src/server/community-readme-references.ts";
 import { createPluginHost, type PluginHostDependencies } from "../src/server/plugin-host.ts";
 import { createPluginTransport } from "../src/server/plugin-transport.ts";
@@ -65,12 +68,12 @@ function fixture(t: TestContext) {
 	let assetResponse: Response | undefined, readmeResponse: Response | undefined, imageResponse: Response | undefined;
 	const snapshot = { repository: repo, commit: "a".repeat(40), path: "README.md", markdown: "# Fixture README\n\n![Screenshot](screenshot.png)" };
 	const fetched: string[] = [];
-	const catalog = createCommunityPluginCatalog({ appVersion: deps.appVersion, coreIds: ["official"], getHost: async () => { await host.initialize(); return host; }, fetch: async (input, options) => {
+	const catalog = createCommunityPluginCatalog({ appVersion: deps.appVersion, feedUrl: FEED_URL, coreIds: ["official"], getHost: async () => { await host.initialize(); return host; }, fetch: async (input, options) => {
 		const url = String(input); fetched.push(url);
 		assert.equal(options?.credentials, "omit");
 		assert.equal(options?.redirect, "manual");
-		if (url === COMMUNITY_FEED_URL) return Response.json({ schemaVersion: 1, plugins: delisted ? [] : [{ id, name: "Fixture plugin", author: "Example", description: "A test fixture", repository: repo, releases: [current] }] });
-		if (url === communityReadmeAsset(id, current.sha256)) return readmeResponse ?? Response.json(snapshot);
+		if (url === FEED_URL) return Response.json({ schemaVersion: 1, plugins: delisted ? [] : [{ id, name: "Fixture plugin", author: "Example", description: "A test fixture", repository: repo, releases: [current] }] });
+		if (url === communityReadmeAsset(FEED_URL, id, current.sha256)) return readmeResponse ?? Response.json(snapshot);
 		if (current.readme && url === communityRepositoryFile(repo, current.readme.commit, current.readme.path)) return readmeResponse ?? new Response(snapshot.markdown);
 		if (current.readme && url === communityRepositoryFile(repo, current.readme.commit, "docs/screenshot.png")) return imageResponse ?? new Response(Uint8Array.from(png));
 		assert.equal(url, `https://github.com/${repo}/releases/download/${current.tag}/${current.asset}`);
@@ -92,6 +95,20 @@ function fixture(t: TestContext) {
 	};
 }
 
+test("a build with no catalogue feed refuses Browse and contacts nobody", async () => {
+	const fetched: string[] = [];
+	const catalog = createCommunityPluginCatalog({
+		appVersion: "0.8.0-ignoro.1", coreIds: ["official"],
+		// No feedUrl: this fork ships no catalogue (AGENTS.md → *What this app is*).
+		getHost: async () => ({ communityEnabled: () => true }) as never,
+		fetch: async (input: string | URL | Request) => { fetched.push(String(input)); throw new Error("no request may leave the app"); },
+	});
+	const response = await catalog.list(new Request("http://localhost/api/plugin-catalog"));
+	assert.equal(response.status, 503);
+	assert.match(String((await response.json() as { error?: string }).error), /No community plugin catalogue is configured/);
+	assert.deepEqual(fetched, [], "an unconfigured build must not call out at all");
+});
+
 test("compatible release selection and listing reports work without a local catalog", () => {
 	const listing = { id, repository: repo, name: "Fixture", author: "Example", description: "Fixture", releases: [release(build("2.0.0"), "2.0.0"), { ...release(build("3.0.0"), "3.0.0"), minAppVersion: "0.8.0" }, release(build())] };
 	const { plugins: [plugin] } = parseCommunityFeed({ schemaVersion: 1, plugins: [listing] }, coreIds);
@@ -99,10 +116,6 @@ test("compatible release selection and listing reports work without a local cata
 	assert.equal(compatibleCommunityRelease(plugin!, "0.7.0", 2), null);
 	assert.equal(compatibleCommunityRelease(plugin!, "0.7.0", 1)?.version, "2.0.0");
 	assert.equal(compatibleCommunityRelease(plugin!, "0.8.0", 1)?.version, "3.0.0");
-	const report = new URL(communityListingReport(plugin!));
-	assert.equal(report.pathname, "/amosblomqvist/learnharness/issues/new");
-	assert.equal(report.searchParams.get("labels"), "community-plugin");
-	assert.match(report.searchParams.get("body")!, /Plugin ID: fixture-plugin\nSource: https:\/\/github.com\/example\/fixture-plugin/);
 	assert.throws(() => parseCommunityFeed({ schemaVersion: 1, plugins: [{ ...listing, repository: "../bad" }] }));
 	assert.throws(() => parseCommunityFeed({ schemaVersion: 1, plugins: [listing, listing] }));
 	assert.throws(() => parseCommunityFeed({ schemaVersion: 1, plugins: [{ ...listing, id: coreIds[0] }] }, coreIds));
@@ -112,13 +125,13 @@ test("README is fetched only for the chosen compatible release from the website;
 	const f = fixture(t);
 	assert.equal((await f.readme()).status, 409); assert.deepEqual(f.fetched, []);
 	await f.host.setCommunityEnabled(true);
-	const { body } = await f.browse(); assert.deepEqual(f.fetched, [COMMUNITY_FEED_URL]);
+	const { body } = await f.browse(); assert.deepEqual(f.fetched, [FEED_URL]);
 	const release = body.offers[0].release;
 	assert.equal((await f.readme("bad")).status, 400);
 	assert.equal((await f.readme(release.sha256, "../bad")).status, 400);
 	assert.equal((await f.readme("f".repeat(64))).status, 409);
 	assert.deepEqual(await (await f.readme()).json(), f.snapshot);
-	assert.equal(f.fetched.at(-1), communityReadmeAsset(id, release.sha256));
+	assert.equal(f.fetched.at(-1), communityReadmeAsset(FEED_URL, id, release.sha256));
 	for (const value of [{ ...f.snapshot, repository: "other/repo" }, { ...f.snapshot, path: "../README.md" }, { ...f.snapshot, commit: "main" }, { ...f.snapshot, markdown: "é".repeat(65537) }]) {
 		f.setReadme(Response.json(value)); assert.equal((await f.readme()).status, 503);
 	}
@@ -166,7 +179,7 @@ test("pinned README and repository images are fetched on demand, with bounded te
 	assert.equal((await f.readmeImage(undefined, "f".repeat(64))).status, 409);
 	const n = f.fetched.length;
 	assert.equal((await f.readmeImage("docs/unreferenced.png")).status, 404);
-	assert.deepEqual(f.fetched.slice(n), [COMMUNITY_FEED_URL], "unreferenced files aren't downloaded");
+	assert.deepEqual(f.fetched.slice(n), [FEED_URL], "unreferenced files aren't downloaded");
 	f.setReadme(new Response("x".repeat(COMMUNITY_README_MARKDOWN_LIMIT + 1)));
 	assert.equal((await f.readme()).status, 503);
 	f.setReadme(new Response(Uint8Array.of(255)));
@@ -191,7 +204,7 @@ test("image authority is bound to the displayed README across metadata-only feed
 	f.pinReadme("b".repeat(40)); // Same release ZIP, corrected documentation pin.
 	const before = f.fetched.length;
 	assert.equal((await f.readmeImage(undefined, undefined, identity)).status, 409);
-	assert.deepEqual(f.fetched.slice(before), [COMMUNITY_FEED_URL], "stale documentation cannot fetch an image from the replacement pin");
+	assert.deepEqual(f.fetched.slice(before), [FEED_URL], "stale documentation cannot fetch an image from the replacement pin");
 	assert.equal((await f.readme()).status, 200);
 	assert.equal((await f.readmeImage()).status, 200);
 });
@@ -206,7 +219,7 @@ test("referenced-image authority ignores source examples and limits distinct pat
 	assert.deepEqual((await (await f.readme()).json()).images, paths);
 	const before = f.fetched.length;
 	assert.equal((await f.readmeImage("docs/shot-10.png")).status, 404);
-	assert.deepEqual(f.fetched.slice(before), [COMMUNITY_FEED_URL], "thirteenth distinct path is not downloaded");
+	assert.deepEqual(f.fetched.slice(before), [FEED_URL], "thirteenth distinct path is not downloaded");
 });
 
 test("global off migrates only execution; explicit opt-in resumes previously enabled community and leaves Core alone", async t => {
@@ -366,7 +379,7 @@ test("browse, install, update and restart do not execute a downloaded build befo
 	const f = fixture(t);
 	// A removed local package can leave an old enable bit for this ID.
 	fs.writeFileSync(f.state, JSON.stringify({ version: 1, communityEnabled: true, enabled: { [id]: true } }));
-	assert.equal((await f.browse()).body.offers[0].action, "Install"); assert.deepEqual(f.fetched, [COMMUNITY_FEED_URL]);
+	assert.equal((await f.browse()).body.offers[0].action, "Install"); assert.deepEqual(f.fetched, [FEED_URL]);
 	assert.equal((await f.install()).status, 200);
 	assert.deepEqual(f.history, []); assert.equal(f.host.list().find(p => p.id === id)?.repository, repo);
 	assert.throws(() => f.host.asset(id, ["main.js"]), /disabled/);
@@ -438,7 +451,7 @@ test("catalog uninstall refuses an unowned manually installed build", async t =>
 test("bad feed selection, partial data, unexpected redirects and invalid packages leave no new files; locally edited builds are not overwritten", async t => {
 	const f = fixture(t); await f.host.setCommunityEnabled(true);
 	assert.equal((await f.install("Install", "0".repeat(64))).status, 409);
-	assert.deepEqual(f.fetched, [COMMUNITY_FEED_URL]);
+	assert.deepEqual(f.fetched, [FEED_URL]);
 	f.setResponse(new Response("partial")); assert.equal((await f.install()).status, 409);
 	f.setResponse(new Response(null, { status: 302, headers: { location: "https://example.invalid/artifact" } })); assert.equal((await f.install()).status, 503);
 	f.setResponse(); f.setBuild(build("1.0.0", "", [], manifest("2.0.0"))); assert.equal((await f.install()).status, 409);
@@ -452,7 +465,7 @@ test("bad feed selection, partial data, unexpected redirects and invalid package
 	assert.equal((await f.uninstall()).status, 409);
 	const requests = f.fetched.length;
 	assert.equal((await f.install("Update")).status, 409);
-	assert.deepEqual(f.fetched.slice(requests), [COMMUNITY_FEED_URL]);
+	assert.deepEqual(f.fetched.slice(requests), [FEED_URL]);
 	assert.equal(fs.readFileSync(local, "utf8"), "local change"); assert.deepEqual(f.history, []);
 	fs.rmSync(local);
 	assert.equal((await f.browse()).body.offers[0].action, "Update");

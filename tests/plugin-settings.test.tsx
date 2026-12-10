@@ -149,9 +149,9 @@ it("dedicated plugin settings pages cover schema/custom/empty/loading/error, dee
 		const listHeader = `${dialog} [data-testid="community-plugin-list-header"]`;
 		const detailHeader = `${dialog} [data-testid="community-plugin-detail-header"]`;
 		const detailScroll = `${dialog} [data-testid="community-plugin-detail-scroll"]`;
-		const credit = `${dialog} [data-testid="community-plugin-credit"]`;
 		assert.ok(document.querySelector(`${listHeader} [aria-label="Close Browse"]`));
-		assert.ok(document.querySelector(credit)?.classList.contains("mt-auto"));
+		// No upstream credit line: this fork ships no catalogue and names none.
+		assert.equal(document.querySelector(`${dialog} [data-testid="community-plugin-credit"]`), null);
 		await key("Tab"); assert.equal(document.activeElement, document.querySelector(`${listHeader} [aria-label="Close Browse"]`));
 		await key("Tab"); assert.equal(document.activeElement, document.querySelector(card));
 		await click(card);
@@ -160,7 +160,9 @@ it("dedicated plugin settings pages cover schema/custom/empty/loading/error, dee
 		assert.equal(document.querySelector(`${detailHeader} h3`)?.textContent, "Synthetic");
 		assert.ok(document.querySelector(`${detailHeader} h3`)?.classList.contains("text-2xl"), "title matches Settings");
 		assert.equal(document.querySelector(`${detailScroll} [aria-label="Close Browse"]`), null, "close is outside the scrollable details");
-		assert.ok([...document.querySelectorAll(`${detailScroll} a`)].some(a => a.textContent === "Report security issue"));
+		// Upstream reporting links are gone; the plugin's own source and issues stay.
+		for (const gone of ["Report security issue", "Listing problem"]) assert.equal([...document.querySelectorAll(`${detailScroll} a`)].some(a => a.textContent === gone), false, gone);
+		assert.ok([...document.querySelectorAll(`${detailScroll} a`)].some(a => a.textContent === "Plugin bugs"));
 		assert.ok(document.querySelector(detail)?.textContent?.includes("v1.0.0"));
 		assert.ok(document.querySelector(`${detail} time[datetime="2026-10-01T00:00:00Z"]`));
 		assert.equal(document.querySelector(card)?.getAttribute("aria-current"), "true");

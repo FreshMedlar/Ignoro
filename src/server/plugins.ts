@@ -121,4 +121,6 @@ export async function getPluginQuestionTypeResolver(): Promise<Host["resolveQues
 }
 export const pluginTransport = createPluginTransport({ getHost: getPluginHost, directory: pluginDirectory });
 
+// No `feedUrl`: this fork publishes no catalogue, so Browse reports that none is
+// configured instead of contacting anyone.
 export const communityPluginCatalog = createCommunityPluginCatalog({ getHost: getPluginHost, appVersion: packageJson.version, coreIds: core.ids });

@@ -1,6 +1,8 @@
-export const COMMUNITY_FEED_URL = "https://learnharness.ai/community-plugins.json";
-export const COMMUNITY_SECURITY_URL = "https://github.com/amosblomqvist/learnharness/security/advisories/new";
-export const COMMUNITY_CREDIT_URL = "https://github.com/tn-lorenz/awesome-learnharness";
+// This fork publishes no community catalogue and must not point at the upstream
+// project (AGENTS.md → *What this app is*): the upstream feed address, its
+// security-advisory form and its credits list are gone. The machinery below is
+// kept for the day we host a feed of our own — the feed base is injected, and a
+// build with no feed simply reports that none is configured.
 export const COMMUNITY_FEED_LIMIT = 256 * 1024;
 export const COMMUNITY_README_LIMIT = 256 * 1024;
 export const COMMUNITY_README_MARKDOWN_LIMIT = 128 * 1024;
@@ -100,8 +102,8 @@ export function communityReadmeImagePath(repository: string, readme: CommunityRe
 		if (isCommunityReadmeImagePath(path)) return path;
 	} catch { /* Invalid image link: no fetch. */ }
 }
-export function communityReadmeAsset(id: string, sha256: string) {
-	return new URL(`community-plugins/${id}/${sha256}.json`, COMMUNITY_FEED_URL).href;
+export function communityReadmeAsset(feedUrl: string, id: string, sha256: string) {
+	return new URL(`community-plugins/${id}/${sha256}.json`, feedUrl).href;
 }
 export function compareCommunityVersions(a: string, b: string): number {
 	// Catalogue metadata is validated as x.y.z, but the APP version carries this
@@ -121,8 +123,4 @@ export function compatibleCommunityRelease(listing: CommunityListing, appVersion
 export const communitySource = (repository: string) => `https://github.com/${repository}`;
 export function communityReleaseAsset(listing: CommunityListing, release: CommunityRelease) {
 	return `${communitySource(listing.repository)}/releases/download/${release.tag}/${release.asset}`;
-}
-export function communityListingReport({ id, repository }: Pick<CommunityListing, "id" | "repository">) {
-	const params = new URLSearchParams({ labels: "community-plugin", title: `Catalog listing: ${id}`, body: `Plugin ID: ${id}\nSource: ${communitySource(repository)}\n\nWhat is wrong with the listing?\n\nFor suspected malicious code or security problems, use private vulnerability reporting instead.` });
-	return `https://github.com/amosblomqvist/learnharness/issues/new?${params}`;
 }
