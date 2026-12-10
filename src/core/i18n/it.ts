@@ -974,4 +974,5 @@ export const it: Record<MessageKey, string> = {
 	"chat.retrying": "Nuovo tentativo…",
 	"chat.wentWrong": "Qualcosa è andato storto: {message}",
 	"chat.aiNotice": "Le risposte sono generate dall'IA e possono essere errate. Verifica ciò che conta.",
+	"graph.loadFailed": "Impossibile caricare il grafo delle conoscenze.",
 };

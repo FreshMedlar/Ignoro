@@ -980,6 +980,7 @@ export const en = {
 	"chat.retrying": "Retrying…",
 	"chat.wentWrong": "Something went wrong: {message}",
 	"chat.aiNotice": "Answers are AI-generated and can be wrong. Check anything important.",
+	"graph.loadFailed": "Unable to load knowledge graph.",
 } as const;
 
 /** Every translation key in the app. */
