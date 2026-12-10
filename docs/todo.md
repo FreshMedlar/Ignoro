@@ -4,56 +4,45 @@ The single list of what is left. Localization conventions, the owner rulings and
 the one remaining Italian click-through live in
 [i18n-todo.md](i18n-todo.md); process rules live in `AGENTS.md`.
 
-State: `main` carries the upstream `a37193d6` merge (23 commits, deliberately
-ahead of a tag) on top of the `0.8.0-ignoro.1` tree, renamed throughout. Three
-drafts exist and nothing is published: `v0.8.0-ignoro.1` and `v0.8.0-ignoro.2`
-(6 of 11 assets each, superseded) and `v0.8.0-ignoro.3`, the one that ships.
+State: **shipped.** `v0.8.0-ignoro.3` is the first published release (11
+assets, macOS unsigned). `main` carries the upstream `a37193d6` merge (23
+commits, deliberately ahead of a tag) on top of the `0.8.0-ignoro.1` tree,
+renamed throughout; the tagged commit is `256fc4bd`. The `v0.8.0-ignoro.1` and
+`.2` drafts are deleted, but **their tags still exist on the remote**.
 
 
-## 1. Ship the first fork release — cut `v0.8.0-ignoro.3`
+## 1. Release — done, with two loose ends
 
-Owner decision (2026-12-10): **ship macOS unsigned** rather than pay Apple's
-$99/year now; signing stays on the table in §2 and needs no code change when
-it happens.
+Run `48664578136` finished green in 17 minutes on 2026-12-10: gates, one draft,
+all three packages and `Verify draft release` (11 assets). The mac job was
+assigned a `macos-26` runner on the first attempt of this tag, after six
+attempts of GitHub's arm64 capacity shortage on the previous one.
 
-Why a third tag instead of re-running `.2`: the mac job in run `48620184388`
-(re-tag `v0.8.0-ignoro.2`) finally got a `macos-26` runner on attempt 6 and
-failed in `macOS release → draft` because GitHub exports an absent secret as
-the **empty string**: electron-builder's `getCscLink()` skips only
-null/undefined, so `CSC_LINK=""` was taken as a certificate path,
-`resolveCscLinkPath("")` resolved to the project dir, and `importCertificate`
-threw `⨯ …/Ignoro not a file`. `unset CSC_LINK CSC_KEY_PASSWORD APPLE_*` in the
-unsigned branch of `.github/workflows/release.yml` fixes it, but a re-run
-replays the *tagged* commit's workflow file — so the fix only takes effect on a
-new tag.
+The bug that had blocked the earlier tag: an absent Apple secret is exported as
+an **empty string**, electron-builder's `getCscLink()` skips only
+null/undefined, so `CSC_LINK=""` was taken as a certificate path and
+`importCertificate` died with `⨯ …/Ignoro not a file`. Fixed by unsetting the
+five variables in the unsigned branch — effective only on a new tag, since a
+re-run replays the tagged commit's workflow file.
 
-Remaining steps:
+Loose ends:
 
-1. Push `.github/workflows/release.yml` + the `0.8.0-ignoro.3` version bump to
-   `main`, then push the annotated tag `v0.8.0-ignoro.3` (AGENTS.md checklist;
-   the gates job hard-fails when the tag ≠ `v` + `package.json` version).
-2. `Package (mac-arm64)` may still lose GitHub's arm64 queue — it is capacity
-   roulette, roughly one runner per six attempts on 2026-12-10, each failed
-   attempt costing ~15 minutes with no log. Retry with
-   `gh run rerun <run-id> -R FreshMedlar/Ignoro --failed` (the `-R` is
-   mandatory) until the job actually acquires a runner.
-3. `Verify draft release` needs all 11 assets; it has never run yet.
-4. **Human-only:** review the draft, write the release notes, **Publish**,
-   test-install an artifact. Then delete the superseded `v0.8.0-ignoro.1` and
-   `v0.8.0-ignoro.2` drafts *and their tags* (needs the owner's explicit OK —
-   deleting a tag is not cleanup we do unasked), and tick §6.
+1. **Stale tags.** `v0.8.0-ignoro.1` and `v0.8.0-ignoro.2` still point at
+   commits whose drafts were deleted. Deleting tags is destructive and waits
+   for the owner's explicit OK:
+   `git push --delete origin v0.8.0-ignoro.1 v0.8.0-ignoro.2`.
+2. **Every release must update `/download`.** `ignoro-billing`'s
+   `static/download.html` now downloads the assets of one specific tag, and both
+   the tag and asset names embed the version, so the platform block has to be
+   edited per release (recorded in that repo's `docs/ops/open-steps.md`).
 
 What unsigned means for mac users (verified 2026-12-10): Gatekeeper blocks the
-first launch and macOS 15+ has **no Control-click bypass** — they must try
-once, then System Settings → Privacy & Security → *Open Anyway*, or run
+first launch and macOS 15+ has **no Control-click bypass** — try once, then
+System Settings → Privacy & Security → *Open Anyway*, or
 `xattr -dr com.apple.quarantine /Applications/Ignoro.app`. Auto-update is dead
 (Electron: "your application must be signed for automatic updates on macOS"),
-so each release is a fresh download. The microphone grant has no stable signing
-identity to attach to, so macOS re-asks after a reinstall. Untested: the
-`electronLanguages: [en]` trim rewrites files inside the signed-in
-frameworks, which on arm64 can invalidate their signatures — if the unsigned
-app dies at launch instead of merely being blocked, drop that trim for unsigned
-builds.
+the microphone grant re-prompts after a reinstall, and the bundled build is
+`--mac --arm64` only. Signing waits in §2 and needs no code change.
 
 
 ## 2. macOS signing + notarization — deferred, nothing to do until the owner decides
@@ -96,11 +85,14 @@ Privacy & Security → *Open Anyway*) and mac auto-update is not meaningful.
 
 ## 3. Local install on this machine
 
-`~/.local/share/applications/ignoro.desktop` points at the locally built
-`dist/Ignoro-0.8.0-ignoro.1-x86_64.AppImage`, with the icon from
-`build/icon.png`. Repoint it (or reinstall) once a real release exists. The
-original LearnHarness app and its `~/.config/LearnHarness` stay untouched — see
-AGENTS.md.
+`~/.local/share/applications/ignoro.desktop` still points at the locally built
+`dist/Ignoro-0.8.0-ignoro.1-x86_64.AppImage`, which predates the upstream merge.
+A real release exists now, so repoint it at the published AppImage (download
+from `/download` or
+`…/releases/download/v0.8.0-ignoro.3/Ignoro-0.8.0-ignoro.3-x86_64.AppImage`),
+keep the `build/icon.png` icon, and note that the AppImage self-updates from
+then on. The original LearnHarness app and its `~/.config/LearnHarness` stay
+untouched — see AGENTS.md.
 
 ## 4. Upstream sync — only when the owner asks
 
@@ -198,23 +190,12 @@ The consequences of each answer:
 Findings A–E are fixed and G is ruled; their evidence is in git history and in
 `scripts/rebrand/README.md`.
 
-## 6. `/download` verification — blocked until a release publishes
+## 6. `/download` verification — done 2026-12-10
 
-`ignoro-billing`'s `static/download.html` has three buttons — *Scarica per
-Windows / macOS / Linux* — all pointing at
-`https://github.com/FreshMedlar/Ignoro/releases`. Verified 2026-12-10: **0
-releases** exist, so all three land on an empty page (only the tags
-`v0.8.0-ignoro.1` and `v0.8.0-ignoro.2` exist, both from unshipped drafts). CI is
-*not* blocked by the Actions allowlist — that was resolved 2026-12-07; the
-blocker is §1.
-
-Checklist for the day the first `v0.8.0-ignoro.n` publishes:
-
-1. `curl -s https://api.github.com/repos/FreshMedlar/Ignoro/releases/latest`
-   returns `draft: false` and 11 assets.
-2. Each button resolves (they share one URL, so this is one check of the page
-   plus three of its contents): a Windows `.exe`, a macOS `.dmg` (arm64), and
-   Linux `.AppImage` + `.deb`.
-3. The release notes name the version and the upstream release it carries.
-4. If any platform's artifact is missing, `static/download.html` in the billing
-   repo must say so rather than link to a page that cannot fulfill it.
+`ignoro-billing`'s `static/download.html` no longer links at the bare releases
+page: each button downloads the asset of `v0.8.0-ignoro.3`, plus a secondary
+`.deb`. `releases/latest` answers `draft: false` with 11 assets, and all four
+URLs answer 200 with the exact byte sizes the release lists (exe 185328691, dmg
+200553903, AppImage 209452866, deb 159552036). The page also carries the
+unsigned-install warnings. What remains is the rule above: that block is
+version-pinned, so the next release edits it and re-checks these URLs.
