@@ -5,53 +5,59 @@ the one remaining Italian click-through live in
 [i18n-todo.md](i18n-todo.md); process rules live in `AGENTS.md`.
 
 State: `main` carries the upstream `a37193d6` merge (23 commits, deliberately
-ahead of a tag) on top of the `0.8.0-ignoro.1` tree, renamed throughout. One
-draft release exists — `v0.8.0-ignoro.1`, 6 of 11 assets — and nothing is
-published.
+ahead of a tag) on top of the `0.8.0-ignoro.1` tree, renamed throughout; the
+tagged commit is `7b12a32f` (`release: prepare 0.8.0-ignoro.2`). Two draft
+releases exist and nothing is published: `v0.8.0-ignoro.1` (6 of 11 assets,
+superseded) and `v0.8.0-ignoro.2` (6 of 11 assets).
 
-## 1. Ship the first fork release — blocked on the macOS arm64 queue
+## 1. Ship the first fork release — blocked on a macOS signing bug in the workflow
 
-`Package (mac-arm64)` on `macos-26` is the blocker, and it is **not a build
-failure**: the job queues ~15 minutes, GitHub never assigns a runner
-(`runner_name` empty, 0 steps, so there is no log to read) and auto-cancels it
-with "The job was not acquired by Runner of type hosted even after multiple
-attempts". Upstream's identical job gets a runner, so it is a capacity lottery
-in GitHub's arm64 pool, not a fork-specific defect. Every push to `main`
-reddens the CI badge the same way while every real gate stays green. Checked
-2026-12-10: run `48180983005`, attempts 1–4 lost the queue, Windows and Linux
-packaged and uploaded, `Verify draft release` has never run.
+The macOS arm64 queue is no longer the blocker. Run `48620184388` (tag
+`v0.8.0-ignoro.2`) lost the queue on attempts 1–5 — queued exactly ~15 minutes,
+`runner_name` empty, 0 steps, cancelled by GitHub's arm64 capacity shortage —
+but attempt 6 (2026-12-10 20:40 UTC) **got a runner**, ran 20 steps and failed
+in `macOS release → draft (signed when Apple secrets exist)`.
 
-**Retry — each invocation is a fresh ~15-minute window:**
+**The real failure:** with no Apple secrets configured, the job takes its
+unsigned branch and exports `CSC_LINK: ${{ secrets.MAC_CSC_LINK }}` — the
+**empty string**. electron-builder's `getCscLink()` skips only null/undefined,
+so `""` is accepted as a certificate path; `resolveCscLinkPath("")` resolves it
+against the project dir and `importCertificate` throws
+`⨯ /Users/runner/work/Ignoro/Ignoro not a file`. The preceding "empty password
+will be used for code signing" line comes from the same code path
+(`getCscPassword()`), not a second problem. Every retry reproduces it, so
+retrying is pointless until one of the routes below is taken.
 
-1. Do not re-push the tag or touch the draft: both exist and hold the six
-   Windows/Linux assets.
-2. `gh run rerun 48180983005 -R FreshMedlar/Ignoro --failed`
-   The `-R` is mandatory — a bare `gh` in this clone resolves to *upstream's*
-   repo, and its runs are not evidence about the fork. If GitHub refuses
-   because the run is cancelled, rerun all jobs instead (safe, slower: gates
-   re-check and Windows/Linux re-upload their same-named assets into the same
-   draft).
-3. Repeat every ~20 minutes; off-peak hours queue better.
-4. When a runner is assigned, the build takes ~20–40 minutes (Apple's
-   notarization queue can stretch it; the job timeout is 180 min) and mac
-   uploads its five assets — dmg, updater zip, both blockmaps, `latest-mac.yml`.
-   The draft then holds 11 and `Verify draft release` gates it automatically.
+Routes, cheapest first:
 
-**If days of retries keep losing**, the owner has not chosen between: GitHub
-support (the annotation pair is the evidence); a paid larger `macos-26` runner
-(billed per minute even on public repos — needs billing, a `runs-on` edit and a
-re-tag); or dropping the layered icon so packaging can run on the big
-`macos-15` arm64 pool (`.github/workflows/release.yml` records why `macos-26`
-is pinned).
+1. **Add the five Apple secrets (§2).** `CSC_LINK` then carries the base64
+   `.p12`, the signed + notarized path runs, and secrets are read at run time —
+   so a plain `gh run rerun 48620184388 -R FreshMedlar/Ignoro --failed` picks
+   them up against the *same* tagged commit. No re-tag, and the only route that
+   also yields a Gatekeeper-friendly mac app.
+2. **Build the mac artifacts on the owner's Mac**, upload them to the draft,
+   then re-run only `Verify draft release`: `git checkout v0.8.0-ignoro.2`,
+   `npm ci`, `npm run plugins:setup`, then
+   `CSC_IDENTITY_AUTO_DISCOVERY=false npm run desktop:dist` (unsigned) or the
+   script's signed/notarized default; upload dmg + blockmap, updater zip +
+   blockmap and `latest-mac.yml` with
+   `gh release upload v0.8.0-ignoro.2 dist/Ignoro-0.8.0-ignoro.2-arm64.dmg …`,
+   then `gh run rerun 48620184388 -R FreshMedlar/Ignoro --job <verify job id>`.
+   Unsigned, so mac users right-click → Open.
+3. **Fix the workflow and cut `v0.8.0-ignoro.3`.** The durable fix is one line
+   in the unsigned branch of `.github/workflows/release.yml`: `unset CSC_LINK
+   CSC_KEY_PASSWORD` before `npx electron-builder`, because an absent secret
+   must not be exported as an empty variable. A re-run replays the *tagged*
+   commit's workflow file, so this only takes effect on the next tag.
 
-**After a green run** the human-only steps are AGENTS.md's release checklist:
-review the draft, write notes, **Publish**, test-install an artifact, keep the
-repo public. The auto-updater cannot be proven until something is published —
-it reports `No published versions on GitHub`, which is correct while only a
-draft exists; `allowPrerelease` is set, so `-ignoro.N` builds are offered once
-a release exists.
+`Verify draft release` has still never run — it needs all 11 assets. After a
+green run the human-only steps are AGENTS.md's release checklist: review the
+draft, write notes, **Publish**, test-install an artifact, keep the repo public.
+The auto-updater reports `No published versions on GitHub` while only drafts
+exist, which is correct; `allowPrerelease` is set, so `-ignoro.N` builds are
+offered once a release exists.
 
-## 2. Official macOS releases (signing + notarization) — not required to ship
+## 2. Official macOS releases (signing + notarization) — the cheapest unblock for §1
 
 Windows/Linux are unaffected and macOS builds run unsigned; this is only for a
 Gatekeeper-friendly, auto-updating mac app.
@@ -186,9 +192,10 @@ Findings A–E are fixed and G is ruled; their evidence is in git history and in
 `ignoro-billing`'s `static/download.html` has three buttons — *Scarica per
 Windows / macOS / Linux* — all pointing at
 `https://github.com/FreshMedlar/Ignoro/releases`. Verified 2026-12-10: **0
-releases** exist, so all three land on an empty page (only the tag
-`v0.8.0-ignoro.1` exists, from the unshipped draft). CI is *not* blocked by the
-Actions allowlist — that was resolved 2026-12-07; the blocker is §1.
+releases** exist, so all three land on an empty page (only the tags
+`v0.8.0-ignoro.1` and `v0.8.0-ignoro.2` exist, both from unshipped drafts). CI is
+*not* blocked by the Actions allowlist — that was resolved 2026-12-07; the
+blocker is §1.
 
 Checklist for the day the first `v0.8.0-ignoro.n` publishes:
 
