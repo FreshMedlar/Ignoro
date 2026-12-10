@@ -218,6 +218,17 @@ parses in the harness and resolves `strong→subq/high`,
 `cheap→subq/low` (the site's level, not `medium`), `vision→off`,
 `auditor→deepseek-v4-pro/xhigh`. 128 billing tests green.
 
+**Second ruling the same day (`e7ec3be`):** the levels are the MODEL's, and
+were checked per model. Both served models always reason and accept
+`low`/`high`/`max` only, so the dashboard no longer offers `off` (or
+`minimal`/`medium`/`xhigh`) — a level the provider would swallow is a setting
+that does nothing. `ModelSpec.reasoning_levels` carries the list (overridable
+via `MODEL_PRICING_JSON`), saving drops a level the chosen model refuses while
+keeping its model, and a guard test fails if a reasoning model declares none.
+Also: only `deepseek-flash` is served — `deepseek-v4-pro`, `deepseek-chat` and
+`deepseek-reasoner` left the catalog, so this repo's `IGNORO_MODELS` seeds are
+now SubQ-less and flash-only, and the proxy's order is subq → flash.
+
 **B. The shipped flashcards core plugin still shows a model picker and a
 thinking picker.** `settings-dialog.tsx:278` keeps core plugins visible in
 standard mode, `plugins/flashcards/src/main.js:413-414` mounts

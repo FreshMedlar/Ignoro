@@ -48,7 +48,10 @@ describe("Ignoro token proxy provider", () => {
 			const catalog = modelCatalog();
 			const ignoroModels = catalog.models.filter((m) => m.provider === "ignoro");
 			assert.ok(ignoroModels.some((m) => m.id === "deepseek-flash" && m.input.includes("image")));
-			assert.ok(ignoroModels.some((m) => m.id === "deepseek-v4-pro" && m.reasoning));
+			// Only flash is served (owner 2026-12-10): the seeds mirror the
+			// proxy's catalog, so a dropped model must not linger here and
+			// offer users a model the proxy answers 400 for.
+			assert.deepEqual(ignoroModels.map((m) => m.id), ["deepseek-flash"]);
 			// Upstream USD per-token rates (DeepSeek's published prices) live in
 			// the app exactly like pi-ai's own catalog rates for every other
 			// provider; what must stay OUT is billing logic (EUR conversion,

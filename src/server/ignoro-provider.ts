@@ -46,33 +46,6 @@ const IGNORO_MODELS: readonly IgnoroModelSeed[] = [
 		input: ["text", "image"],
 		cost: { input: 0.15, output: 0.6, cacheRead: 0.003, cacheWrite: 0 },
 	},
-	{
-		id: "deepseek-v4-pro",
-		name: "DeepSeek V4 Pro (Ignoro)",
-		contextWindow: 1_000_000,
-		maxTokens: 384_000,
-		reasoning: true,
-		input: ["text"],
-		cost: { input: 0.66, output: 1.98, cacheRead: 0.022, cacheWrite: 0 },
-	},
-	{
-		id: "deepseek-chat",
-		name: "DeepSeek Chat (Ignoro)",
-		contextWindow: 128_000,
-		maxTokens: 8_192,
-		reasoning: false,
-		input: ["text"],
-		cost: { input: 0.15, output: 0.6, cacheRead: 0.003, cacheWrite: 0 },
-	},
-	{
-		id: "deepseek-reasoner",
-		name: "DeepSeek Reasoner (Ignoro)",
-		contextWindow: 128_000,
-		maxTokens: 65_536,
-		reasoning: true,
-		input: ["text"],
-		cost: { input: 0.66, output: 1.98, cacheRead: 0.022, cacheWrite: 0 },
-	},
 ];
 
 export function readIgnoroApiKey(): string | undefined {
