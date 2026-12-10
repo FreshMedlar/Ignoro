@@ -16,7 +16,7 @@
 - [Prompt composition](../src/agent/prompts/README.md) — source fragments and user overrides.
 - [Tool-content recovery](tool-content-recovery.md) — display-only recovery of model-authored escaping defects.
 - [Desktop builds and releases](desktop-release.md) — packaging, release gates, and updates.
-- [Open work](todo.md) — what is left, linking the release and localization backlogs.
+- [Open work](todo.md) — what is left: the release blocker, macOS signing, the sync state and the open audit question.
 
 ## Teaching method
 
