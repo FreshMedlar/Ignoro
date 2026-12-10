@@ -171,6 +171,35 @@ Per upstream release tag, one week after upstream tags it. The procedure,
 including `npm run debrand`, the regeneration steps and the verification
 commands, is in AGENTS.md under *Upstream merges and the de-brand pass*.
 
+**State 2026-12-10:** `upstream/main` at `a37193d6` (23 commits) is merged
+ahead of a tag — upstream has tagged nothing since `v0.8.0`, which
+`v0.8.0-ignoro.1` already carried. Nothing is pending until upstream tags
+`v0.8.1`/`v0.9.0`; then the merge is that tag, and our release number needs an
+upstream version to borrow again (`0.8.0-ignoro.2` would name a release the
+tree no longer matches).
+
+Three traps met during that merge, worth knowing before the next one:
+
+- **`npm run debrand` rewrites prose that names the OTHER app.** It changed
+  three sentences in this very file — "the original LearnHarness app and its
+  `~/.config/LearnHarness`" became "the original Ignoro app and its
+  `~/.config/Ignoro`", which is false — plus "LearnHarness endpoints are gone
+  from shipped code" became "Ignoro endpoints", which inverts the meaning.
+  They were restored by hand. The script's scope needs the owner's ruling
+  (skip `docs/todo.md`, or skip rewritten-identifier contexts) before the next
+  sync, or the same three sentences need restoring again.
+- **After an upstream plugin-API change, regenerate all four `.sdk` copies**,
+  not just the plugin whose sources use the new members:
+  `cd plugins/<name> && node ../../scripts/build-plugin-types.mjs .sdk` for
+  `coding-questions`, `drawing-pad`, `rich-code-blocks` and `ui-showcase`.
+  All four publish the same package id and version, so TypeScript resolves
+  every `learnharness-plugin-api` import to whichever copy it loads first —
+  leaving three stale reported 60 phantom "no exported member" errors in
+  `ui-showcase` that no amount of regenerating its own copy fixed.
+- **Standard mode has no model pill.** Upstream tests that click
+  `[data-testid="stats-model"]` need a fallback; that assertion in
+  `tests/stats-cache-interaction.test.tsx` now falls back to the bar row.
+
 ## 7. Test-isolation leakage into the dev data dir
 
 Discovered 2026-12-10 during the pin-fixture migration: some test files
