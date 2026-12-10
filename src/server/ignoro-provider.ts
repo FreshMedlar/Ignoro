@@ -86,6 +86,16 @@ function toIgnoroModel(seed: IgnoroModelSeed, baseUrl: string): Model<Api> {
 		contextWindow: seed.contextWindow,
 		maxTokens: seed.maxTokens,
 		type: "chat",
+		// The proxy is not OpenAI, and pi detects compatibility from the base
+		// URL: an unrecognised host is treated as api.openai.com, which adds
+		// `store: false` and renames the output cap to `max_completion_tokens`.
+		// The Mistral relay rejects unknown fields outright (HTTP 422
+		// `extra_forbidden`), and DeepSeek silently ignored the cap instead of
+		// applying it. Say what the proxy actually speaks.
+		compat: {
+			supportsStore: false,
+			maxTokensField: "max_tokens",
+		},
 	};
 }
 

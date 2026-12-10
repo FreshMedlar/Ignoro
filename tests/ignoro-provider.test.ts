@@ -72,6 +72,12 @@ describe("Ignoro token proxy provider", () => {
 			const relay = ignoroModels.find((m) => m.id === "deepseek-v4-1-flash-1017");
 			assert.ok(relay?.cost && relay.cost.input === 0.3 && relay.cost.output === 1.2 && relay.cost.cacheRead === 0.007);
 			assert.equal(relay.contextWindow, 1_048_576);
+			// pi detects compatibility from the base URL, so an unknown host looks
+			// like api.openai.com and gains `store: false` plus
+			// `max_completion_tokens`. The Mistral relay answers 422
+			// `extra_forbidden` to both, so the wire shape is pinned here.
+			const wireModel = piModels().getModel("ignoro", "deepseek-v4-1-flash-1017");
+			assert.deepEqual(wireModel?.compat, { supportsStore: false, maxTokensField: "max_tokens" });
 			const relayPriced = callCost({ inputTokens: 1_000_000, outputTokens: 0 }, "ignoro:deepseek-v4-1-flash-1017");
 			assert.ok(relayPriced !== null && Math.abs(relayPriced - 0.3) < 1e-9, `1M relayed cache-miss input tokens must price at $0.30, got ${relayPriced}`);
 			assert.equal(catalogProviders().find((p) => p.id === "ignoro")?.keyPresent, true);

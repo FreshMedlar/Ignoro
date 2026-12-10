@@ -80,6 +80,13 @@ decision, asked at startup:
   offline fallback. A model the proxy adds therefore needs no app release. A
   discovered model with no published rate is displayed UNPRICED, never
   "$0.00".
+- The wire shape is the proxy's, not OpenAI's: `toIgnoroModel` declares
+  `compat: { supportsStore: false, maxTokensField: "max_tokens" }`. pi detects
+  compatibility from the base URL, so without it our host looked like
+  `api.openai.com` and gained `store: false` plus `max_completion_tokens` —
+  which a strict upstream (the Mistral relay) rejects with 422
+  `extra_forbidden`, and which DeepSeek silently dropped, losing the output cap.
+  Add nothing OpenAI-specific to a request without checking the upstream first.
 - SubQ (Savant 1.4) is served BY THE PROXY, never by this app: there is no
   `subq` provider here, users hold no SubQ key, and the proxy rates it at zero
   credits while its preview lasts. A model the proxy lists but cannot serve

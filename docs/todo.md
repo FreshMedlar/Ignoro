@@ -243,6 +243,19 @@ with the reasoning on its own field. This repo's `IGNORO_MODELS` seeds carry the
 relay id and its rates — rates live only in the seeds, so a discovered model
 without one renders UNPRICED.
 
+**And the wire shape was wrong for a strict upstream (fixed the same day).**
+pi-ai detects OpenAI compatibility from the base URL, so `api.magistro.education`
+— an unrecognised host — was treated as `api.openai.com`: the app sent
+`store: false` and renamed its output cap to `max_completion_tokens`. DeepSeek
+ignores unknown fields, but Mistral answers 422 `extra_forbidden` to either, so
+the first packaged turn through the relay failed with "Upstream returned HTTP
+422". `toIgnoroModel` now declares `compat: { supportsStore: false,
+maxTokensField: "max_tokens" }`, and the captured wire payload is exactly
+`model, messages, max_tokens, stream, stream_options, reasoning_effort`. The
+pair is pinned in `tests/ignoro-provider.test.ts`. Side effect worth knowing:
+`max_tokens` is now actually APPLIED on DeepSeek direct, where the renamed field
+had been silently dropped.
+
 **B. The shipped flashcards core plugin still shows a model picker and a
 thinking picker.** `settings-dialog.tsx:278` keeps core plugins visible in
 standard mode, `plugins/flashcards/src/main.js:413-414` mounts
