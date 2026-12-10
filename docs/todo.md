@@ -31,10 +31,12 @@ Loose ends:
    commits whose drafts were deleted. Deleting tags is destructive and waits
    for the owner's explicit OK:
    `git push --delete origin v0.8.0-ignoro.1 v0.8.0-ignoro.2`.
-2. **Every release must update `/download`.** `ignoro-billing`'s
-   `static/download.html` now downloads the assets of one specific tag, and both
-   the tag and asset names embed the version, so the platform block has to be
-   edited per release (recorded in that repo's `docs/ops/open-steps.md`).
+2. **Every release must update the site's download links** in `ignoro-billing`.
+   Three files carry the version twice each — `static/download.html` and the two
+   install guides' fallback links (`install-windows.html`, `install-macos.html`)
+   — because the tag and the asset names both embed it. Recorded in that repo's
+   `docs/ops/open-steps.md`, and `tests/test_download_pages.py` there fails if a
+   button stops pointing at a `/releases/download/` asset.
 
 What unsigned means for mac users (verified 2026-12-10): Gatekeeper blocks the
 first launch and macOS 15+ has **no Control-click bypass** — try once, then
@@ -193,9 +195,11 @@ Findings A–E are fixed and G is ruled; their evidence is in git history and in
 ## 6. `/download` verification — done 2026-12-10
 
 `ignoro-billing`'s `static/download.html` no longer links at the bare releases
-page: each button downloads the asset of `v0.8.0-ignoro.3`, plus a secondary
-`.deb`. `releases/latest` answers `draft: false` with 11 assets, and all four
-URLs answer 200 with the exact byte sizes the release lists (exe 185328691, dmg
-200553903, AppImage 209452866, deb 159552036). The page also carries the
-unsigned-install warnings. What remains is the rule above: that block is
-version-pinned, so the next release edits it and re-checks these URLs.
+page: each button downloads the asset of `v0.8.0-ignoro.3`. `releases/latest`
+answers `draft: false` with 11 assets, and the three linked URLs answer 200 with
+the exact byte sizes the release lists (exe 185328691, dmg 200553903, AppImage
+209452866). The Windows and macOS buttons also open `/install/windows` and
+`/install/macos` in a second tab, where the SmartScreen and Gatekeeper steps
+live — the paragraphs that used to sit under the buttons are gone, and with them
+the site's only `.deb` link. What remains is the rule above: those links are
+version-pinned, so the next release edits them and re-checks these URLs.
