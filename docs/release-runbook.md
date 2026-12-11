@@ -1,0 +1,122 @@
+# Release runbook — cutting an Ignoro desktop release
+
+Agent-facing, step by step. The short reminder list of steps the **human** must
+perform is *Release checklist* in `AGENTS.md`; this file is the operational
+detail, including the parts that happen outside this repo. Read it before the
+first command of a release, and keep it current when a release teaches you
+something new.
+
+## 0. Numbering
+
+`<upstream version>-ignoro.<n>` — e.g. `0.8.0-ignoro.4`. Upstream merges are
+closed (`AGENTS.md`), so the triple stays `0.8.0` and only the counter moves.
+Never reuse a number; never tag a bare upstream version. The suffix is a semver
+prerelease on purpose: compatibility reads the numeric triple
+(`appVersionTriple`), while plugin manifests stay strictly `x.y.z`. Do not
+"fix" that by making `0.8.0-ignoro.4` mean less than `0.8.0`.
+
+## 1. Before touching the tree
+
+- Clean tree, or only the changes this release intends — the tag must land on a
+  commit you can point at.
+- Node 26, `npm ci` (or `npm install`), `npm run plugins:setup`.
+- Each check on its own line, checking `$?`:
+
+  ```sh
+  npm run typecheck
+  npm test
+  ( cd tests/skills && python3 -m unittest discover -s . -p 'test_*.py' )
+  ```
+
+- Never pipe a build or a test run through `tail`/`head`: the pipeline's exit
+  status becomes the pager's, and a broken build has shipped into an AppImage
+  that way. Redirect to a log and grep the summary instead.
+- Local packaging, if you want an installer before the tag — the three CI steps:
+  `npm run build`, then `node scripts/build-server.mjs`, then
+  `npx electron-builder --linux --x64 --publish never`. Verify the fix is
+  present in the artifact (grep the packaged `src/` or the compiled chunks)
+  before calling the build good. `docs/desktop-release.md` has the full
+  pipeline reference.
+
+## 2. Version and commit
+
+1. Set `version` in `package.json` to the release name itself —
+   `0.8.0-ignoro.4`, suffix included.
+2. Commit as `release: prepare <version>`.
+3. Push `main`.
+
+## 3. Tag
+
+Push an **annotated** tag `v<version>` (so `v0.8.0-ignoro.4`). CI hard-fails if
+the tag is not exactly `v` + `package.json` version. The tag triggers the
+**Desktop release** workflow; a branch push does not.
+
+## 4. Watch the run
+
+- Quality gates first, then three builds: mac (`macos-26`, arm64), Windows
+  (`windows-2025`), Linux (`ubuntu-24.04`).
+- Everything lands in **one draft release**, and the `Verify draft release` job
+  expects **11 assets**.
+- The macOS notarization queue can take ~2 hours; a long mac job is normal.
+  When unsigned, the mac job instead waits on arm64 runner capacity — retries
+  are normal and not a code problem.
+- **A re-run replays the tagged commit's workflow file.** A workflow fix
+  therefore needs a new tag; re-running the old one changes nothing.
+
+## 5. Human-only: publish
+
+Remind the owner, do not do these yourself:
+
+- Review the draft, write the release notes, click **Publish**. Drafts are
+  invisible to users *and* to the auto-updater, so nothing ships until this.
+- Test-install the artifacts (e.g. the Linux AppImage) before calling it done.
+- The repo must stay **public**: the update feed is downloaded anonymously from
+  GitHub Releases.
+
+## 6. The site — `ignoro-billing`, not this repo
+
+Every release updates the download pages there, because both the tag and the
+asset filenames embed the version. **Three files carry it twice each**:
+`static/download.html`, plus the fallback links in `install-windows.html` and
+`install-macos.html`.
+
+- Point each button at `/releases/download/v<version>/<asset>`.
+- Run that repo's checks: `tests/test_download_pages.py` fails if a button stops
+  pointing at a `/releases/download/` asset.
+- Confirm `/download` serves the new buttons, that `releases/latest` answers
+  `draft: false` with 11 assets, and that each linked URL answers 200 with the
+  byte size the release lists.
+- That repo's `docs/ops/open-steps.md` is the checklist of record; read its
+  `AGENTS.md` before editing it.
+
+## 7. Afterwards
+
+- On Linux, only the **AppImage** self-updates, and it replaces its own file in
+  place (same filename), so a desktop entry pointing at it keeps working through
+  the next release. `.deb` users must reinstall manually.
+- macOS and Windows auto-update; an unsigned macOS build does not — Electron
+  refuses, so mac users re-download until signing is done (`docs/todo.md` §1).
+- To abandon a release, delete the draft **and** remember the tag survives it;
+  deleting tags is destructive and waits for the owner's explicit OK.
+- Changing `appId` or the product name breaks in-place auto-updates: existing
+  users then need a fresh install.
+- The only update notification is the app's own startup check (`checkForUpdates`
+  in `electron/main.cjs`, packaged builds only). Never add a bot, webhook or
+  workflow that announces releases elsewhere, and never point one upstream.
+
+## Traps, collected
+
+- **An absent Apple secret is exported as an empty string**, electron-builder's
+  `getCscLink()` skips only null/undefined, so `CSC_LINK=""` is read as a
+  certificate path and the mac job dies with `⨯ …/Ignoro not a file`. The
+  workflow unsets the five variables on the unsigned path — effective only on a
+  new tag (see §4).
+- **`npm run build | tail -3` exits 0** even when the build failed, and the
+  previous `.next` gets packaged. This shipped a broken server bundle once.
+- **A suffixed version split on `.` yields `NaN`**, so anything comparing
+  versions must use `appVersionTriple`/`compareCommunityVersions`, never raw
+  string comparison.
+- **`electron/main.cjs` must keep `allowPrerelease = true`**: electron-updater
+  would otherwise only offer a prerelease to clients already on one, and every
+  Ignoro release is a prerelease. `tests/automatic-updates.test.ts` pins it.
+- **The mac installer is `--mac --arm64` only**; there is no Intel build.

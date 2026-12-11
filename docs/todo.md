@@ -1,53 +1,16 @@
 # Open work — Ignoro
 
-The single list of what is left. Localization conventions, the owner rulings and
-the one remaining Italian click-through live in
-[i18n-todo.md](i18n-todo.md); process rules live in `AGENTS.md`.
+The single list of what is left. The per-release procedure is
+[release-runbook.md](release-runbook.md); localization conventions and the one
+remaining Italian click-through are [i18n-todo.md](i18n-todo.md); process rules
+are `AGENTS.md`.
 
-State: **shipped.** `v0.8.0-ignoro.3` is the first published release (11
-assets, macOS unsigned). `main` carries the upstream `a37193d6` merge (23
-commits, deliberately ahead of a tag) on top of the `0.8.0-ignoro.1` tree,
-renamed throughout; the tagged commit is `256fc4bd`. The `v0.8.0-ignoro.1` and
-`.2` drafts are deleted, but **their tags still exist on the remote**.
-
-
-## 1. Release — done, with two loose ends
-
-Run `48664578136` finished green in 17 minutes on 2026-12-10: gates, one draft,
-all three packages and `Verify draft release` (11 assets). The mac job was
-assigned a `macos-26` runner on the first attempt of this tag, after six
-attempts of GitHub's arm64 capacity shortage on the previous one.
-
-The bug that had blocked the earlier tag: an absent Apple secret is exported as
-an **empty string**, electron-builder's `getCscLink()` skips only
-null/undefined, so `CSC_LINK=""` was taken as a certificate path and
-`importCertificate` died with `⨯ …/Ignoro not a file`. Fixed by unsetting the
-five variables in the unsigned branch — effective only on a new tag, since a
-re-run replays the tagged commit's workflow file.
-
-Loose ends:
-
-1. **Stale tags.** `v0.8.0-ignoro.1` and `v0.8.0-ignoro.2` still point at
-   commits whose drafts were deleted. Deleting tags is destructive and waits
-   for the owner's explicit OK:
-   `git push --delete origin v0.8.0-ignoro.1 v0.8.0-ignoro.2`.
-2. **Every release must update the site's download links** in `ignoro-billing`.
-   Three files carry the version twice each — `static/download.html` and the two
-   install guides' fallback links (`install-windows.html`, `install-macos.html`)
-   — because the tag and the asset names both embed it. Recorded in that repo's
-   `docs/ops/open-steps.md`, and `tests/test_download_pages.py` there fails if a
-   button stops pointing at a `/releases/download/` asset.
-
-What unsigned means for mac users (verified 2026-12-10): Gatekeeper blocks the
-first launch and macOS 15+ has **no Control-click bypass** — try once, then
-System Settings → Privacy & Security → *Open Anyway*, or
-`xattr -dr com.apple.quarantine /Applications/Ignoro.app`. Auto-update is dead
-(Electron: "your application must be signed for automatic updates on macOS"),
-the microphone grant re-prompts after a reinstall, and the bundled build is
-`--mac --arm64` only. Signing waits in §2 and needs no code change.
+State: **shipped.** `v0.8.0-ignoro.3` is the published release (11 assets, macOS
+unsigned) and the earlier drafts are deleted. Upstream merges are closed — see
+`AGENTS.md`.
 
 
-## 2. macOS signing + notarization — deferred, nothing to do until the owner decides
+## 1. macOS signing + notarization — deferred, nothing to do until the owner decides
 
 Windows/Linux are unaffected and macOS ships unsigned; this is only for a
 Gatekeeper-friendly, auto-updating mac app. It needs no code change: the
@@ -57,13 +20,13 @@ workflow already switches paths when the five secrets exist.
    ($99 USD/year) — there is no free tier that can sign or notarize for
    distribution outside the App Store.
 2. Create a **Developer ID Application** certificate. No Mac is needed for the
-   rest of this: generate the key and CSR with `openssl req -new -newkey
-   rsa:2048 -nodes -keyout devid.key -out devid.csr`, upload `devid.csr` at
-   developer.apple.com → Certificates, Identifiers & Profiles → Certificates →
-   + → Developer ID Application (Account Holder/Admin role required), download
-   the `.cer`, and build the `.p12` from it plus the Developer ID G2
-   intermediate. Xcode → Manage Certificates does the same thing if a Mac is at
-   hand.
+   rest of this: generate the key and CSR with
+   `openssl req -new -newkey rsa:2048 -nodes -keyout devid.key -out devid.csr`,
+   upload `devid.csr` at developer.apple.com → Certificates, Identifiers &
+   Profiles → Certificates → + → Developer ID Application (Account Holder/Admin
+   role required), download the `.cer`, and build the `.p12` from it plus the
+   Developer ID G2 intermediate. Xcode → Manage Certificates does the same thing
+   if a Mac is at hand.
 3. Add five secrets under **Settings → Secrets and variables → Actions**
    (or `gh secret set <name> -R FreshMedlar/Ignoro`):
 
@@ -79,127 +42,10 @@ workflow already switches paths when the five secrets exist.
    same tag, no re-tag: `getCscLink()` sees a non-empty `CSC_LINK`, hardened
    runtime and entitlements are already in `electron-builder.yml`, and
    notarization adds up to ~2 hours. Do not set `MAC_CSC_LINK` to an empty
-   value: an empty secret is exported as `""`, which electron-builder reads as
-   a certificate *path* (§1).
+   value: an empty secret is exported as `""`, which electron-builder reads as a
+   certificate *path* (see the traps in `release-runbook.md`).
 
 Until then mac users hit Gatekeeper on first launch (System Settings →
-Privacy & Security → *Open Anyway*) and mac auto-update is not meaningful.
-
-## 3. Local install on this machine
-
-`~/.local/share/applications/ignoro.desktop` still points at the locally built
-`dist/Ignoro-0.8.0-ignoro.1-x86_64.AppImage`, which predates the upstream merge.
-A real release exists now, so repoint it at the published AppImage (download
-from `/download` or
-`…/releases/download/v0.8.0-ignoro.3/Ignoro-0.8.0-ignoro.3-x86_64.AppImage`),
-keep the `build/icon.png` icon, and note that the AppImage self-updates from
-then on. The original LearnHarness app and its `~/.config/LearnHarness` stay
-untouched — see AGENTS.md.
-
-## 4. Upstream sync — only when the owner asks
-
-The owner decides when a sync happens and says so; do not schedule one, and do
-not read a `git fetch upstream` as a prompt to merge. The procedure — merge the
-tag, resolve for meaning, run the de-brand pass, regenerate, run the checks —
-lives in AGENTS.md, which also records the owner's cadence (per upstream release
-tag, a week after it) and the one exception (a single urgent fix, cherry-picked).
-
-What follows is reference for that request, not work waiting to be done.
-
-**State 2026-12-10.** `upstream/main` at `a37193d6` is merged *ahead of a tag*,
-because upstream has tagged nothing since `v0.8.0` (2026-12-05), which
-`v0.8.0-ignoro.1` already carried. That merge was 23 commits: 112 files
-(+5464/−567), 15 new, none deleted, 11 conflicts out of 27 files both sides had
-touched. Nothing is pending until upstream tags again, and our release number
-then needs an upstream version to borrow — upstream `v0.9.0` would make our next
-release `0.9.0-ignoro.1`. The `0.8.0-ignoro.2`/`.3` numbers taken on 2026-12-10
-were the owner's call: they still name the `v0.8.0` upstream release this fork
-descends from, even though the tree carries the untagged `a37193d6` merge.
-
-**Sizing the next one before touching the tree.**
-
-```sh
-git fetch upstream --tags
-git ls-remote --tags upstream | tail -6        # what upstream has tagged
-git log --oneline $(git merge-base HEAD upstream/main)..upstream/main | wc -l
-git merge-tree --write-tree --name-only HEAD upstream/main
-```
-
-The last line is a merge dry run: it prints the resulting tree id, then one
-trailing line per conflicted path, and exits non-zero when there are conflicts.
-It writes nothing, so it is the cheap way to know the conflict set before
-committing to a merge. Overlap is the real measure — `comm -12` of
-`git diff --name-only <base>..HEAD` and `<base>..upstream/main` — because a file
-only conflicts if both sides changed it.
-
-**What this merge cost beyond the AGENTS.md checklist.** Four classes of
-conflict: naming-only docs (take upstream's text, keep "Ignoro"), import blocks
-where both sides added one, UI that upstream rewrote and we had localized (the
-question dock's shared option/confidence components, the table copy path, the
-extracted `GraphEmptyState`), and one policy conflict where upstream re-imported
-`COMMUNITY_FEED_URL` into the catalogue — taken as upstream's
-`verifyCommunityPluginPackage`, minus the feed address, because this build
-configures none and still answers Browse with 503. Regenerating
-`docs/plugin-api` produced 22 pages and one new key (`graph.loadFailed`), and
-one upstream test needed a standard-mode fallback (see the traps below).
-
-**Three traps, worth knowing before the next sync:**
-
-- **After an upstream plugin-API change, regenerate all four `.sdk` copies**,
-  not just the plugin whose sources use the new members:
-  `cd plugins/<name> && node ../../scripts/build-plugin-types.mjs .sdk` for
-  `coding-questions`, `drawing-pad`, `rich-code-blocks` and `ui-showcase`.
-  All four publish the same package id and version, so TypeScript resolves
-  every `learnharness-plugin-api` import to whichever copy it loads first —
-  three stale copies produced 60 phantom "no exported member" errors in
-  `ui-showcase` that regenerating its own copy alone did not fix.
-- **Standard mode has no model pill.** Upstream tests that click
-  `[data-testid="stats-model"]` need a fallback; that assertion in
-  `tests/stats-cache-interaction.test.tsx` now falls back to the bar row.
-- **`npm run debrand` rewrites prose, so prose naming the ORIGINAL installation
-  belongs in this file.** It is on the pass's skip list for exactly that
-  reason; a guide naming the original app gets rewritten into a false sentence.
-  See `scripts/rebrand/README.md`.
-
-## 5. Fork audit — one question left for the owner
-
-**Where it sits:** not the community catalogue. Browse, its feed and the 503 in
-this build are finding C, which is closed. This is the **plugin authoring**
-surface: the name plugin authors write in their own TypeScript to get the type
-definitions.
-
-**F. Does teaching `learnharness-plugin-api` count as a pointer at upstream?**
-`scripts/build-plugin-types.mjs:27` emits a private, type-only package by that
-name; the four TypeScript plugins here (`coding-questions`, `drawing-pad`,
-`rich-code-blocks`, `ui-showcase`) depend on it as `"file:.sdk"`, and
-`docs/plugin-authoring.md` teaches authors to write `import type { … } from
-"learnharness-plugin-api"`, as does `docs/plugin-api/README.md`. The package is
-never fetched and makes no request: nothing travels but a name an author types.
-Someone meets it only by authoring a plugin — the app's own users never see it,
-and the authoring kit is a download from a settings section standard mode hides.
-
-The consequences of each answer:
-
-- **Keep it.** Zero work, and `AGENTS.md` already exempts the identifier. It is
-  the one upstream name that reaches a developer's own source file.
-- **Rename to `ignoro-plugin-api`.** The generator, every plugin's
-  `package.json` and lockfile, the guides and the authoring zip move together,
-  and a plugin already written against the old name breaks unless the SDK keeps
-  a second entry name as an alias.
-- **Keep the name, stop teaching it.** Doc-only, but then authors simply see it
-  in the lockfile without documentation.
-
-Findings A–E are fixed and G is ruled; their evidence is in git history and in
-`scripts/rebrand/README.md`.
-
-## 6. `/download` verification — done 2026-12-10
-
-`ignoro-billing`'s `static/download.html` no longer links at the bare releases
-page: each button downloads the asset of `v0.8.0-ignoro.3`. `releases/latest`
-answers `draft: false` with 11 assets, and the three linked URLs answer 200 with
-the exact byte sizes the release lists (exe 185328691, dmg 200553903, AppImage
-209452866). The Windows and macOS buttons also open `/install/windows` and
-`/install/macos` in a second tab, where the SmartScreen and Gatekeeper steps
-live — the paragraphs that used to sit under the buttons are gone, and with them
-the site's only `.deb` link. What remains is the rule above: those links are
-version-pinned, so the next release edits them and re-checks these URLs.
+Privacy & Security → *Open Anyway*) and mac auto-update is not meaningful:
+Electron refuses to auto-update an unsigned macOS build, the microphone grant
+re-prompts after a reinstall, and the shipped build is `--mac --arm64` only.

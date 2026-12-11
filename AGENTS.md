@@ -116,60 +116,42 @@ Reading its data is out of scope for work here; if a diagnosis ever requires it,
 ask first. Its existence tells you nothing about what Ignoro does or where
 Ignoro stores data — that is documented under *Data locations* below.
 
-# Upstream merges and the de-brand pass
+# No upstream merges (owner decision, 2026-12-11)
 
-This fork descends from LearnHarness and takes upstream commits by merge, never
-by rewriting our history. `upstream` is the `amosblomqvist/learnharness` remote —
-**fetch only, never push**. `~/Projects/learnharness` is a plain clone of upstream
-for reading its commits; it is not this project and has no role in building Ignoro.
+**Do not merge from upstream.** The sync is closed. `upstream`
+(`amosblomqvist/learnharness`) and `~/Projects/learnharness` stay as read-only
+reference, for reading history; nothing is ever merged, cherry-picked, rebased
+or pulled from them. Our history already contains those merges — the last was
+`a37193d6` (23 commits, deliberately ahead of a tag) on top of the `0.8.0`
+tree. Leave that history alone; never rewrite it. If a task looks like it needs
+upstream code, say so and stop instead of merging.
 
-## Cadence (owner decision, 2026-12-07)
+Three things outlive the sync, because they are about naming and generation,
+not about merging:
 
-Sync **per upstream release tag, one week after it**: upstream tags a release,
-we wait seven days so upstream can shake out the immediate regressions, then
-merge that tag. Never merge per commit — the cost of a sync is the conflict
-set, the de-brand pass and one verification run, not the commit count, so 65
-commits cost one pass while 65 separate merges would repeat the same file
-conflicts 65 times.
-
-- A single urgent upstream fix is the only exception: `git cherry-pick -x` that
-  one commit, then `npm run debrand` and the checks. The next bulk merge
-  recognises it as already applied.
-- Merge `upstream/main` at a tag. Never merge upstream's `feature/*` or
-  `diagnostic*` branches.
-- Our release tags say which upstream release they contain:
-  `v<upstream version>-ignoro.<n>` — e.g. `v0.8.0-ignoro.1`. The patch counter
-  is ours; never reuse a number, and never tag a bare upstream version.
-
-Procedure for pulling upstream in:
-
-1. Commit or stash everything — the merge needs a clean tree.
-2. `git fetch upstream --tags`, then merge the tag you are taking
-   (`git merge v0.8.0`, which is what upstream tagged; `upstream/main` is
-   acceptable only when you are deliberately ahead of the tag).
-3. Resolve conflicts for **meaning**, then restore our naming: take upstream's
-   behavior for genuinely new code, keep our copy, our i18n and our defaults
-   (`demo` off, proxy provider, release workflow). Never accept upstream's
-   "LearnHarness" spelling in place of ours.
-4. `npm run debrand` — re-applies the Ignoro naming over the tracked tree. It is
-   idempotent. Read `scripts/rebrand/README.md` when you need the detail: why we
-   rename, the three replacement rules, the identifiers it keeps and the identity
-   values it cannot reach. Owner ruling 2026-12-10: only shipped, user-visible
-   copy and product identity must read Ignoro; developer docs and the lowercase
-   identifiers that keep upstream's name are deliberate, so do not re-report them.
-5. Regenerate what merges cannot: `docs/plugin-api/` (via
-   `scripts/build-plugin-types.mjs` into a temp dir, then
-   `scripts/build-plugin-api-reference.mjs` into `docs/plugin-api`), and after a
-   `package.json` change take upstream's `package-lock.json` and run
-   `npm install` rather than hand-merging the lockfile.
-6. Localize the new upstream surfaces. They arrive English-only: every new
-   string needs keys in `src/core/i18n/en.ts` **and** `it.ts`, wired with `useT()`.
-   The typecheck catches structural mistakes, not unkeyed copy — sweep the merged
-   UI for it explicitly. Sweep what is REACHABLE first: standard mode hides the
-   Providers and Community-plugins sections, so their copy can wait (see
-   *Localization* below).
-7. Verify: `npm run typecheck`, `npm test`, and the Python skill tests
-   (`cd tests/skills && python3 -m unittest discover -s . -p 'test_*.py'`).
+- **Release tags stay `<upstream version>-ignoro.<n>`** — e.g.
+  `v0.8.0-ignoro.3`. The triple names the last upstream release this fork
+  descends from (`0.8.0`) and does not move while merges are closed; the
+  counter is ours. Never reuse a number, never tag a bare upstream version.
+- **`npm run debrand`** re-applies the Ignoro naming over the tracked tree and
+  is idempotent — run it after touching names. Read
+  `scripts/rebrand/README.md` for the three replacement rules, the identifiers
+  it keeps and the identity values it cannot reach. Owner ruling 2026-12-10:
+  only shipped, user-visible copy and product identity must read Ignoro;
+  developer docs and the lowercase identifiers that keep upstream's name are
+  deliberate, so do not re-report them. Because the pass rewrites prose, text
+  naming the ORIGINAL LearnHarness installation belongs in this file and in
+  `docs/` on its skip list — a guide naming the original app otherwise becomes a
+  false sentence.
+- **`docs/plugin-api/` is generated, never hand-edited**: run
+  `scripts/build-plugin-types.mjs` into a temp dir, then
+  `scripts/build-plugin-api-reference.mjs` into `docs/plugin-api`. After a
+  plugin-API type change regenerate **all four** `.sdk` copies
+  (`cd plugins/<name> && node ../../scripts/build-plugin-types.mjs .sdk` for
+  `coding-questions`, `drawing-pad`, `rich-code-blocks`, `ui-showcase`): they all
+  publish the same package id and version, so TypeScript resolves every
+  `learnharness-plugin-api` import to whichever copy it loads first, and three
+  stale copies once produced 60 phantom "no exported member" errors.
 
 # No guessing
 
@@ -300,6 +282,11 @@ the artifact (`grep` the packaged `src/` or the compiled chunks) before calling
 a build good.
 
 # Release checklist — remind the human
+
+The full operational procedure — numbering, the checks, the CI run, the site
+update in `ignoro-billing`, the collected traps — is
+[`docs/release-runbook.md`](docs/release-runbook.md). Read it before the first
+command of a release.
 
 When making a desktop release, the human must personally do these steps; the agent should remind them:
 
