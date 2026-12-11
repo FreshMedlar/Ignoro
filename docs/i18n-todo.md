@@ -291,3 +291,85 @@ that section returns.
 Rule of thumb for this wave: add keys to BOTH dictionaries, same order, and
 use `useT()`; never translate the server's own error strings. `tests/i18n.test.ts`
 fails if a locale invents a `{slot}` the English catalog never fills.
+
+## Italian review pass (2026-12-11) — owner rulings
+
+A full read of all 906 key pairs plus mechanical checks (key parity, key order,
+`{slot}` sets) found no structural defect: both dictionaries hold the same 906
+keys in the same order. Wording was corrected in `src/core/i18n/it.ts` only;
+**no English value changed**, so English-pinned tests are unaffected.
+
+Owner rulings from this pass — keep them:
+
+- **"teacher" is `tutor` in Italian, never `insegnante`.** Applies to
+  `chat.newSessionHint`, `session.newPracticeHint2`, `abort.questionLine` and
+  the prompt-segment label `settings.agent.promptTeacher`.
+- **`Off`/`On` stay English.** Italian "spento"/"acceso" reads unnatural for a
+  control, so `graph.depthOff` is `Off` and both appearance hints read
+  `Off = …` (`graphExtractionHint`, `graphRenderingHint`). This is the same
+  family as the locked number/unit formatters: a bare control state is not
+  copy. Ordinary Italian sentences may still say "disattivato".
+- **Typographic apostrophe `’` in Italian values, everywhere.** It was mixed
+  (67 keys with `'`, 15 with `’`); the file is now uniform. `en.ts` was not
+  touched.
+- **The count stays even when it is 1**: `delSource.sessionOne` is
+  "Elimina anche la {n} sessione selezionata", mirroring `sessionsMany`.
+  Convention still allows dropping a slot, but not here.
+- **"Creatore di visual" stays** (`setup.slotVisionRoster`): the hybrid was
+  considered and kept, even though "Figure maker" is "Costruttore di figure".
+- **`Sondatore` stays** for "prober" (`settings.agent.promptProber`,
+  `art.proberRetried`, `setup.slotStrongRoster`) — it mirrors `Sonda`.
+
+Other wording fixed in the same pass (no decision needed, kept for the record):
+`graph.loadFailed` said "grafo" where every other graph string says "mappa";
+`practice.metadata.retest` was an infinitive in a noun field list; focus rings
+were "anelli di attivazione"; `graph.arrowheadSize` was bare "punte"; the cache
+hint and hit-rate line drifted from "cache hit".
+
+Verification: key parity/order/`{slot}` sets re-checked after the edits (906
+keys, identical order, no mismatches). `npm test` / `npm run typecheck` could
+not run in this environment — `node_modules/` is empty and the shell has Node
+20 against the required 26 — so the `tests/i18n.test.ts` run and the rendered
+Italian click-through (§6 above) are both still outstanding.
+
+## Italian review pass, second round (2026-12-11) — owner's own edits
+
+The owner edited `docs/i18n-review.md` (the generated side-by-side sheet, now
+deleted) and its changed rows were applied. Structural checks after the edits:
+906 keys each, identical order, `{slot}` sets match, no straight apostrophes.
+
+Rulings that must now hold:
+
+- **The lesson plan is `percorso`** (owner, final — after one reversal the same
+  day; do not re-open). `plan.title` "Il percorso", `plan.diagram` "Mappa del
+  percorso", `plan.fullPlan` "Il percorso completo", `plan.openFull` "Apri il
+  percorso completo", `plan.fit` "Adatta il percorso allo schermo", and the
+  four `chat.*` keys so the chip and the panel agree: `chat.plan` "Percorso", `chat.closePlan` "Chiudi il
+  percorso", `chat.openFullPlan` "Apri il percorso completo",
+  `chat.preparingPlan` "Preparazione del percorso…". Note the accepted
+  collision: `percorso` is also the file-path word (`settings.agent.folderError`,
+  the `dropZone.*` family — "percorso di file", "percorso assoluto").
+- **`overlay.diagram` stays "Schema"** (it was briefly caught by the rename and
+  put back). That overlay is `MermaidOverlay`, mounted only for a Mermaid chart
+  from lesson markdown and for a figure card's SVG — it never shows the plan,
+  and the moving knowledge map (`graph.*`, "mappa") has its own labels. It
+  agrees with `overlay.fitDiagram` ("Adatta lo schema allo schermo") and
+  `md.expandDiagram`/"md.copyDiagram" ("Espandi lo schema", "Copia il sorgente
+  dello schema"). So the app has three distinct words on purpose: `percorso`
+  = the plan, `schema` = a rendered diagram, `mappa` = the knowledge graph.
+- **Confidence is "Sicurezza"**, not "Quanto sei sicuro"
+  (`question.confidence`, `question.confidenceAria`).
+- **`question.otherPlaceholder` is "Scrivi la tua risposta…"** (was "…la tua
+  opzione…").
+- **`firstRun.body` is shorter in BOTH languages**: "You can change it later in
+  Settings → General." / "Puoi cambiarla quando vuoi in Impostazioni →
+  Generali." — the sentence about buttons, labels and messages is gone. This is
+  the only English value this pass touched.
+- `practice.compacting` is now "comprimendo sessione…" and `sidebar.compacting`
+  dropped the article: "Compattazione contesto · {ago}". The gerund reads oddly
+  to a native ear ("compressione della sessione…" is the plain form); flagged,
+  owner's call, applied as written.
+
+`npm test` / `npm run typecheck` remain unrunnable here (`node_modules/` empty,
+shell Node 20 vs the required 26), so `tests/i18n.test.ts` and the rendered
+click-through (§6) are still outstanding.

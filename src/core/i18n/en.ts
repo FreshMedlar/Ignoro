@@ -18,7 +18,7 @@
 export const en = {
 	// ─── first run ────────────────────────────────────────────────────────
 	"firstRun.title": "Choose your language",
-	"firstRun.body": "The app uses this for its buttons, labels and messages. You can change it later in Settings → General.",
+	"firstRun.body": "You can change it later in Settings → General.",
 	"firstRun.english": "English",
 	"firstRun.italian": "Italiano",
 
