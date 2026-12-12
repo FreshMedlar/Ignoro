@@ -17,10 +17,16 @@
  * file, and `shadowedByEnv` explains why a saved key is not the live one
  * (env always wins).
  */
-import { keyStatuses, providerKeyList } from "@/src/server";
+import { ignoroConnectionInvalidation, keyStatuses, providerKeyList } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-	return Response.json({ keys: keyStatuses(), providers: providerKeyList() });
+	// `connection` explains a sign-in screen the user did not ask for: a 401
+	// from the proxy cleared the token (see src/server/ignoro-connection.ts).
+	return Response.json({
+		keys: keyStatuses(),
+		providers: providerKeyList(),
+		connection: ignoroConnectionInvalidation(),
+	});
 }

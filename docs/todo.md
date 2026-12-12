@@ -49,3 +49,26 @@ Until then mac users hit Gatekeeper on first launch (System Settings →
 Privacy & Security → *Open Anyway*) and mac auto-update is not meaningful:
 Electron refuses to auto-update an unsigned macOS build, the microphone grant
 re-prompts after a reinstall, and the shipped build is `--mac --arm64` only.
+
+## 2. The token-recovery fix ships only with a new release
+
+`e1869092` (2026-12-12) closed a dead end found on the installed build: a connect
+rotates only the profile's token, so every earlier device is orphaned, and the app
+answered `401 Invalid API token` with the sign-in screen unreachable —
+`setupStage` reports "pickers" whenever a provider key EXISTS, and a dead key still
+exists. Now the two read-only proxy fetches separate a 401 from every other
+failure, and a 401 clears the refused key, records `data/ignoro-connection.json`
+and emits `ignoro-disconnected`, so setup returns to its sign-in stage with a
+"your connection expired" lead (EN + IT). A 5xx, a 429 or a timeout clears
+nothing. A token a real env var owns (`dev .env.local`) survives, and the marker
+records `cleared: false` rather than claiming a cure the app cannot perform.
+
+**Nothing is released yet** — `v0.8.0-ignoro.3` predates it. Shipping it is the
+ordinary checklist with a fresh `v0.8.0-ignoro.4` tag (never a re-tag of a
+published one); see `release-runbook.md`. Until then an affected user recovers by
+hand: quit the app, delete `IGNORO_API_KEY` from `~/.config/Ignoro/auth.json`,
+reopen and sign in again.
+
+Deliberately not covered: a token refused *mid-turn* still shows the proxy's JSON
+in the chat error, because recovery runs at the next catalog refresh (app start,
+or the models route), not inside the failing request.

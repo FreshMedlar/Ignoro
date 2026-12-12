@@ -128,7 +128,14 @@ export function ServerEventsProvider({ children, connect }: { children: ReactNod
 			notifySettingsSaved("keys");
 			notifySettingsSaved("models");
 		});
-		return () => { off(); };
+		// The mirror image: the proxy refused the stored token and the server
+		// cleared it, so every key/model surface must re-read — that is what
+		// brings the sign-in screen back instead of leaving the user on 401s.
+		const offDisconnected = hub.subscribe("ignoro-disconnected", () => {
+			notifySettingsSaved("keys");
+			notifySettingsSaved("models");
+		});
+		return () => { off(); offDisconnected(); };
 	}, [hub]);
 	return <EventsContext.Provider value={hub}>{children}</EventsContext.Provider>;
 }

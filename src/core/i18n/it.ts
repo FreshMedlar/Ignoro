@@ -792,6 +792,7 @@ export const it: Record<MessageKey, string> = {
 	"setup.saveKey": "Salva la chiave",
 	"setup.saveModels": "Salva i modelli",
 	"setup.signInLead": "Accedi o crea un account Ignoro nel browser per iniziare a usare l’app.",
+	"setup.signInExpiredLead": "La connessione a Ignoro è scaduta: un accesso da un altro dispositivo ha sostituito quello di questa app. Accedi di nuovo per ricollegarla.",
 	"setup.openingBrowser": "Apertura del browser…",
 	"setup.continueInBrowser": "Continua nel browser",
 	"setup.openSignInPage": "Apri la pagina di accesso",

@@ -14,8 +14,9 @@ import { settingsStore } from "../store/settings.ts";
 import { themeStore } from "../store/themes.ts";
 import { resolveSettings, type EffectiveSettings } from "../core/settings-resolution.ts";
 import { syncCustomProvider } from "./custom-provider.ts";
-import { refreshIgnoroModels, syncIgnoroProvider } from "./ignoro-provider.ts";
-import { applyModelPolicy, refreshModelPolicy } from "./model-policy.ts";
+import { refreshIgnoroConnection } from "./ignoro-connection.ts";
+import { syncIgnoroProvider } from "./ignoro-provider.ts";
+import { applyModelPolicy } from "./model-policy.ts";
 import { configureWorkerRequestAdmission } from "../agent/worker-request-admission.ts";
 /** The wired adapters. Satisfies core/graph.ts's GraphDeps structurally. */
 export const stores = {
@@ -56,4 +57,4 @@ syncIgnoroProvider();
 // models the proxy serves, then which one standard mode should run. Each step
 // keeps its cache (or the compiled seeds) when the network fails, so an
 // offline start still resolves a model instead of refusing.
-void refreshIgnoroModels().then(() => refreshModelPolicy()).catch(() => undefined);
+void refreshIgnoroConnection().catch(() => undefined);

@@ -41,6 +41,9 @@ export interface ServerEvents {
 	"plugins-changed": { communityEnabled?: boolean };
 	/** Ignoro account connected via external browser callback. */
 	"ignoro-connected": Record<string, never>;
+	/** The stored Ignoro token was refused by the proxy (401) and cleared, so
+	 * the app must fall back to signing in again. */
+	"ignoro-disconnected": { reason: "invalid_token"; cleared: boolean };
 	/** Live-only, plugin-scoped notifications. Reconnect requires snapshot resync. */
 	"plugin-message": { pluginId: string; topic: string; data?: unknown };
 }
@@ -63,6 +66,7 @@ export const SERVER_EVENT_TYPES = [
 	"side-chats-changed",
 	"plugins-changed",
 	"ignoro-connected",
+	"ignoro-disconnected",
 	"plugin-message",
 ] as const satisfies readonly ServerEventType[];
 

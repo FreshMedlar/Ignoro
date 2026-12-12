@@ -71,6 +71,8 @@ export { claudeCodeInstallationResponse } from "./claude-code.ts";
 // No import side effects; the boot sync lives in stores.ts.
 export * from "./custom-provider.ts";
 export * from "./ignoro-provider.ts";
+// A 401 from the proxy clears the dead token and reopens sign-in (owner 2026-12-12).
+export { ignoroConnectionInvalidation, refreshIgnoroConnection } from "./ignoro-connection.ts";
 export { beginIgnoroConnect, completeIgnoroConnect, ensureStandardIgnoroModels } from "./ignoro-auth.ts";
 // The connect callback is the one API route the external browser must reach:
 // it enforces the browser gate (host check) inside its handler, never the

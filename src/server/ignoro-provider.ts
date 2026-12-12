@@ -168,13 +168,20 @@ export function hasIgnoroApiKey(): boolean {
 	return readIgnoroApiKey() !== undefined;
 }
 
+/** What one proxy fetch did. `unauthorized` is deliberately separate from
+ *  `failed`: a 401 means the stored token is dead (it was rotated by a connect
+ *  elsewhere) and the user must sign in again, while a 5xx, a timeout or a
+ *  truncation means the token may be perfectly good. Only the first may clear
+ *  a key (owner, 2026-12-12). */
+export type IgnoroFetchOutcome = "updated" | "unchanged" | "unauthorized" | "failed";
+
 /** Fetch `GET <base>/models` and republish the provider. Best-effort by
  *  design: a failure keeps the previous catalog (or the seeds) and never
  *  throws at the caller — models must not fail to resolve because the
  *  network blipped. */
-export async function refreshIgnoroModels(): Promise<boolean> {
+export async function refreshIgnoroModels(): Promise<IgnoroFetchOutcome> {
 	const apiKey = readIgnoroApiKey();
-	if (!apiKey) return false;
+	if (!apiKey) return "unchanged";
 	const baseUrl = ignoroProxyBaseUrl();
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), 10_000);
@@ -184,21 +191,22 @@ export async function refreshIgnoroModels(): Promise<boolean> {
 			signal: controller.signal,
 			redirect: "manual",
 		});
-		if (!res.ok) { await res.body?.cancel(); return false; }
+		if (res.status === 401) { await res.body?.cancel(); return "unauthorized"; }
+		if (!res.ok) { await res.body?.cancel(); return "failed"; }
 		const body: unknown = await readBoundedJson(res, 2 * 1024 * 1024);
 		const rows = isRecord(body) && Array.isArray(body.data) ? body.data : Array.isArray(body) ? body : null;
-		if (!rows) return false;
+		if (!rows) return "unchanged";
 		const models = rows.slice(0, 500).map(seedFromRow).filter((seed): seed is IgnoroModelSeed => seed !== undefined);
-		if (!models.length) return false;
+		if (!models.length) return "unchanged";
 		discovered = models;
 		discoveryLoaded = true;
 		const text = JSON.stringify({ version: 1, models });
 		fs.mkdirSync(path.dirname(/* turbopackIgnore: true */ DISCOVERY_FILE), { recursive: true });
 		writeFileAtomicSync(DISCOVERY_FILE, text);
 		syncIgnoroProvider();
-		return true;
+		return "updated";
 	} catch {
-		return false;
+		return "failed";
 	} finally {
 		clearTimeout(timer);
 	}

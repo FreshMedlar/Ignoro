@@ -798,6 +798,7 @@ export const en = {
 	"setup.saveKey": "Save key",
 	"setup.saveModels": "Save models",
 	"setup.signInLead": "Sign in or create a Ignoro account in your browser to start using the app.",
+	"setup.signInExpiredLead": "Your Ignoro connection expired: signing in on another device replaced this app's access. Sign in again to reconnect it.",
 	"setup.openingBrowser": "Opening browser…",
 	"setup.continueInBrowser": "Continue in browser",
 	"setup.openSignInPage": "Open sign-in page",

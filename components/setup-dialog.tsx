@@ -251,17 +251,21 @@ export function SetupIgnoroBody({
 	authUrl,
 	error,
 	onConnect,
+	expired,
 }: {
 	starting: boolean;
 	authUrl: string | null;
 	error: string | null;
 	onConnect: () => void;
+	/** True when the proxy refused this device's stored token: the lead has to
+	 *  say the connection expired, or the screen reads like a fresh start. */
+	expired?: boolean;
 }) {
 	const t = useT();
 	return (
 		<div className="flex flex-col gap-3 px-6 py-5" data-testid="setup-stage-keys">
 			<p className="text-xs text-muted-foreground">
-				{t("setup.signInLead")}
+				{t(expired ? "setup.signInExpiredLead" : "setup.signInLead")}
 			</p>
 			<div className="flex flex-wrap items-center gap-2">
 				<button
@@ -361,6 +365,23 @@ function OpenSetupDialog({ onClose, onDone, standardMode = STANDARD_USER_SETTING
 			.then((r) => r.json())
 			.then((b: { providers?: ProviderKeyInfo[] }) => { if (!cancelled) setKeyProviders(b.providers ?? []); })
 			.catch(() => { if (!cancelled) setKeyProviders([]); });
+		return () => { cancelled = true; };
+	}, [keysTick, standardMode]);
+
+	// Why this screen appeared (owner, 2026-12-12): a 401 from the proxy clears
+	// the refused token and records the invalidation, so this lead can say the
+	// connection expired instead of reading like a first start. Re-read on the
+	// keys signal — the same tick the ignoro-disconnected SSE handler bumps.
+	const [connectionExpired, setConnectionExpired] = useState(false);
+	useEffect(() => {
+		if (!standardMode) return;
+		let cancelled = false;
+		fetch("/api/keys")
+			.then((r) => r.json())
+			.then((b: { connection?: { invalidatedAt: string } | null }) => {
+				if (!cancelled) setConnectionExpired(Boolean(b.connection));
+			})
+			.catch(() => { /* the generic sign-in lead is a fine fallback */ });
 		return () => { cancelled = true; };
 	}, [keysTick, standardMode]);
 
@@ -502,6 +523,7 @@ function OpenSetupDialog({ onClose, onDone, standardMode = STANDARD_USER_SETTING
 		authUrl={connectAuthUrl}
 		error={keyError}
 		onConnect={() => void startIgnoroConnect()}
+		expired={connectionExpired}
 	/> : <SetupKeysBody
 		providers={keyProviders ? [...keyProviders, CUSTOM_PROVIDER_INFO] : undefined}
 		provider={keyProvider}

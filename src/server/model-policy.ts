@@ -28,7 +28,7 @@ import { STANDARD_USER_SETTINGS } from "../core/settings.ts";
 import type { EffectiveSettings } from "../core/settings-resolution.ts";
 import { writeFileAtomicSync } from "../store/atomic-write.ts";
 import { readBoundedJson } from "./custom-provider-body.ts";
-import { ignoroProxyBaseUrl, readIgnoroApiKey, syncIgnoroProvider } from "./ignoro-provider.ts";
+import { ignoroProxyBaseUrl, readIgnoroApiKey, syncIgnoroProvider, type IgnoroFetchOutcome } from "./ignoro-provider.ts";
 
 const POLICY_FILE = path.join(/* turbopackIgnore: true */ PATHS.data, "model-policy.json");
 const FETCH_TIMEOUT_MS = 10_000;
@@ -50,9 +50,9 @@ export function cachedModelPolicy(): ModelPolicy | null {
 
 /** GET <proxy>/model-policy. Never throws: a failure keeps the cache so an
  *  offline start still resolves. Returns whether a NEW policy landed. */
-export async function refreshModelPolicy(): Promise<boolean> {
+export async function refreshModelPolicy(): Promise<IgnoroFetchOutcome> {
 	const apiKey = readIgnoroApiKey();
-	if (!apiKey) return false;
+	if (!apiKey) return "unchanged";
 	const baseUrl = ignoroProxyBaseUrl();
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
@@ -62,15 +62,17 @@ export async function refreshModelPolicy(): Promise<boolean> {
 			signal: controller.signal,
 			redirect: "manual",
 		});
-		if (!res.ok) { await res.body?.cancel(); return false; }
+		// Same split as the catalog fetch: only a 401 says the token is dead.
+		if (res.status === 401) { await res.body?.cancel(); return "unauthorized"; }
+		if (!res.ok) { await res.body?.cancel(); return "failed"; }
 		const policy = parseModelPolicy(await readBoundedJson(res, MAX_BODY_BYTES));
-		if (!policy) return false;
+		if (!policy) return "unchanged";
 		current = policy;
 		fs.mkdirSync(path.dirname(/* turbopackIgnore: true */ POLICY_FILE), { recursive: true });
 		writeFileAtomicSync(POLICY_FILE, JSON.stringify(policy));
-		return true;
+		return "updated";
 	} catch {
-		return false;
+		return "failed";
 	} finally {
 		clearTimeout(timer);
 	}

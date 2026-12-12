@@ -66,6 +66,10 @@ export interface ServerEvents {
         communityEnabled?: boolean;
     };
     "ignoro-connected": Record<string, never>;
+    "ignoro-disconnected": {
+        reason: "invalid_token";
+        cleared: boolean;
+    };
     "plugin-message": {
         pluginId: string;
         topic: string;
@@ -96,6 +100,9 @@ export interface ServerEvents {
 - ["plugins-changed"](#serverevents-plugins-changed)
 - ["plugins-changed".communityEnabled](#serverevents-plugins-changedcommunityenabled)
 - ["ignoro-connected"](#serverevents-ignoro-connected)
+- ["ignoro-disconnected"](#serverevents-ignoro-disconnected)
+- ["ignoro-disconnected".reason](#serverevents-ignoro-disconnectedreason)
+- ["ignoro-disconnected".cleared](#serverevents-ignoro-disconnectedcleared)
 - ["plugin-message"](#serverevents-plugin-message)
 - ["plugin-message".pluginId](#serverevents-plugin-messagepluginid)
 - ["plugin-message".topic](#serverevents-plugin-messagetopic)
@@ -267,6 +274,30 @@ Ignoro account connected via external browser callback.
 
 ```ts
 "ignoro-connected": Record<string, never>;
+```
+
+### ServerEvents "ignoro-disconnected"
+
+The stored Ignoro token was refused by the proxy (401) and cleared, so
+the app must fall back to signing in again.
+
+```ts
+"ignoro-disconnected": {
+    reason: "invalid_token";
+    cleared: boolean;
+};
+```
+
+### ServerEvents "ignoro-disconnected".reason
+
+```ts
+reason: "invalid_token";
+```
+
+### ServerEvents "ignoro-disconnected".cleared
+
+```ts
+cleared: boolean;
 ```
 
 ### ServerEvents "plugin-message"
