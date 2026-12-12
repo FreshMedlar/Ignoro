@@ -53,9 +53,9 @@ export const STANDARD_USER_SETTINGS = true;
 /** Default slot configuration automatically applied when a standard user
  *  connects their Ignoro account (`IGNORO_API_KEY`). */
 export const STANDARD_IGNORO_SLOT_DEFAULTS = {
-	strong: { model: { provider: "ignoro", id: "deepseek-flash" }, thinkingLevel: "low" },
-	cheap: { model: { provider: "ignoro", id: "deepseek-flash" }, thinkingLevel: "low" },
-	vision: { model: { provider: "ignoro", id: "deepseek-flash" }, thinkingLevel: "low" },
+	strong: { model: { provider: "ignoro", id: "deepseek-v4-1-flash-1017" }, thinkingLevel: "low" },
+	cheap: { model: { provider: "ignoro", id: "deepseek-v4-1-flash-1017" }, thinkingLevel: "low" },
+	vision: { model: { provider: "ignoro", id: "deepseek-v4-1-flash-1017" }, thinkingLevel: "low" },
 } as const satisfies ModelsSettings;
 
 /** The background-agent roles whose models the Agent settings expose.

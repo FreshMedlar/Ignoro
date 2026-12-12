@@ -45,10 +45,12 @@ export interface ModelPolicy {
 	roles?: Partial<Record<BackgroundModelRole, PolicyTarget>>;
 }
 
-/** The last resort when the proxy names nothing servable: the proxy's own
- *  cheap default. It resolves only when the proxy catalog actually carries
- *  it (see firstServableId) — never a phantom default. */
-export const MODEL_POLICY_FALLBACK_ID = "deepseek-flash";
+/** The last resort when the proxy names nothing servable: the same upstream
+ *  model reached through the Mistral relay (France), so a policy that never
+ *  arrived cannot silently route the user to the China-hosted provider (owner,
+ *  2026-12-12). It resolves only when the proxy catalog actually carries it (see
+ *  firstServableId) — never a phantom default. */
+export const MODEL_POLICY_FALLBACK_ID = "deepseek-v4-1-flash-1017";
 
 /** Bounded, path-safe model id (the same shape the remote catalog accepts). */
 const MODEL_ID = /^[\w.~:@-]+(?:\/[\w.~:@-]+)*$/;

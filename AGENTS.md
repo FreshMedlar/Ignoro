@@ -67,9 +67,13 @@ decision, asked at startup:
   default the app itself wrote. `cacheRetention` rides along for the same
   reason. An unusable field (unknown model id, invalid level, unknown role
   name) is dropped field by field — never a reason to refuse the whole policy.
-- Resolution chain: policy → cached `data/model-policy.json` → the proxy's
-  `deepseek-flash` → nothing (the existing 503 `models_not_configured`
-  refusal). Never a phantom default.
+- Resolution chain: policy → cached `data/model-policy.json` → the compiled
+  fallback `deepseek-v4-1-flash-1017` → nothing (the existing 503
+  `models_not_configured` refusal). Never a phantom default. The fallback is the
+  **EU relay**, not `deepseek-flash`: a policy that never arrives must not
+  silently route a user to the China-hosted provider (owner, 2026-12-12). The
+  same reasoning moved `STANDARD_IGNORO_SLOT_DEFAULTS` to the relay id, and the
+  proxy's own built-in default list to the same order.
 - Conversations run the policy too (owner decision, 2026-12-10): in standard
   mode `resolveConversationSpec` IGNORES a chat record's stored model pin —
   it is creation-time artifact data and never a runtime choice. A stale pin
