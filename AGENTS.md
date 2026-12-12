@@ -73,7 +73,13 @@ decision, asked at startup:
   **EU relay**, not `deepseek-flash`: a policy that never arrives must not
   silently route a user to the China-hosted provider (owner, 2026-12-12). The
   same reasoning moved `STANDARD_IGNORO_SLOT_DEFAULTS` to the relay id, and the
-  proxy's own built-in default list to the same order.
+  proxy's own built-in default list to the same order. Nothing runs before
+  sign-in: with no key the `ignoro` provider is not registered at all, so the
+  setup screen is the only state and there is no "default model" to be wrong —
+  the seeded slots take effect the moment the connect callback saves the key. The
+  proxy backs the id up independently: it serves `deepseek-v4-1-flash-1017` only
+  from its Mistral pool, so a relay-id request cannot fail over to DeepSeek
+  direct even if this app asked for one.
 - Conversations run the policy too (owner decision, 2026-12-10): in standard
   mode `resolveConversationSpec` IGNORES a chat record's stored model pin —
   it is creation-time artifact data and never a runtime choice. A stale pin
