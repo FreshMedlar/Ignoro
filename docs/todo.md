@@ -69,6 +69,13 @@ published one); see `release-runbook.md`. Until then an affected user recovers b
 hand: quit the app, delete `IGNORO_API_KEY` from `~/.config/Ignoro/auth.json`,
 reopen and sign in again.
 
+No release is being prepared for this yet (owner, 2026-12-12), so the exposure is
+a support question rather than code: the two things that trigger it are "Reset app
+connection" in the dashboard and a password reset, plus signing the app in on a
+second device. The one user on `0.8.0-ignoro.3` has a single profile and a single
+device, so nothing is at risk unless one of those happens — which is why the
+runbook's trap list now says never to suggest the reset button to a `.3` user.
+
 Deliberately not covered: a token refused *mid-turn* still shows the proxy's JSON
 in the chat error, because recovery runs at the next catalog refresh (app start,
 or the models route), not inside the failing request.

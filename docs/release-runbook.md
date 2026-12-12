@@ -120,3 +120,13 @@ asset filenames embed the version. **Three files carry it twice each**:
   would otherwise only offer a prerelease to clients already on one, and every
   Ignoro release is a prerelease. `tests/automatic-updates.test.ts` pins it.
 - **The mac installer is `--mac --arm64` only**; there is no Intel build.
+- **`0.8.0-ignoro.3` cannot recover from a rotated token** (fixed in `b7defc05`;
+  unreleased as of 2026-12-12). A profile token is replaced by any connect, by the
+  dashboard's "Reset app connection", or cleared outright by a password reset. The
+  proxy then answers 401 `invalid_token`, and that build reports "pickers" because
+  a dead key still counts as present — so the sign-in screen never returns and a
+  restart changes nothing. Until a release carries the fix, the by-hand recovery
+  is the only one: quit the app, delete `IGNORO_API_KEY` from
+  `~/.config/Ignoro/auth.json`, reopen, sign in. **Never suggest "Reset app
+  connection" to a `.3` user**: on that build it causes the dead end instead of
+  clearing it.
