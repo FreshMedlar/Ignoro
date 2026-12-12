@@ -90,10 +90,10 @@ describe("version and contextual copy", () => {
 		assert.equal(updateStatusText(state({ status: "checking" })), "Checking for updates…");
 		assert.equal(updateStatusText(state({ status: "downloading", version: "0.3.8" })), "Downloading version 0.3.8…");
 		assert.equal(updateStatusText(state({ status: "up-to-date" })), "No newer version was found at the last check.");
-		assert.equal(updateStatusText(state({ status: "downloaded", version: "0.3.8" })), "Version 0.3.8 is ready. It will install when you quit the app.");
+		assert.equal(updateStatusText(state({ status: "downloaded", version: "0.3.8" })), "Version 0.3.8 is ready. Restart to install it.");
 		assert.equal(updateStatusText(state({ status: "error" })), "Couldn’t check for updates. Try again later.");
 		assert.equal(updateStatusText(state({ status: "downloading" })), "Downloading an update…");
-		assert.equal(updateStatusText(state({ status: "downloaded" })), "An update is ready. It will install when you quit the app.");
+		assert.equal(updateStatusText(state({ status: "downloaded" })), "An update is ready. Restart to install it.");
 	});
 });
 
@@ -139,7 +139,7 @@ describe("General update rows", () => {
 		assert.equal(q(host, "update-status")!.textContent, "Downloading version 0.3.8…");
 		assert.equal((q(host, "update-check") as HTMLButtonElement).disabled, true);
 		await b.push(state({ status: "downloaded", version: "0.3.8", revision: 3 }));
-		assert.equal(q(host, "update-check"), null); assert.ok(q(host, "update-status")!.textContent!.includes("quit the app"));
+		assert.equal(q(host, "update-check"), null); assert.ok(q(host, "update-status")!.textContent!.includes("Restart to install"));
 		await click(q(host, "update-restart")); assert.equal(b.calls.install, 1);
 	});
 

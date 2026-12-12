@@ -102,9 +102,15 @@ asset filenames embed the version. **Three files carry it twice each**:
 
 ## 7. Afterwards
 
-- On Linux, only the **AppImage** self-updates, and it replaces its own file in
-  place (same filename), so a desktop entry pointing at it keeps working through
-  the next release. `.deb` users must reinstall manually.
+- On Linux, only the **AppImage** self-updates. The filename changes, because
+  the version is part of it: electron-updater deletes the running AppImage and
+  moves the downloaded one into the same folder under its own name, then emits
+  `appimage-filename-updated` so the shell can repoint `.desktop` entries
+  (`electron/main.cjs`). A pinned launcher that is not a `.desktop` entry the
+  shell can rewrite must be updated by hand. `.deb` users reinstall manually.
+- **The update installs only when the user clicks Restart in the banner**
+  (`autoInstallOnAppQuit` is false, owner ruling 2026-12-12). A downloaded
+  update otherwise waits, unused; quitting the app never replaces it.
 - macOS and Windows auto-update; an unsigned macOS build does not — Electron
   refuses, so mac users re-download until signing is done (`docs/todo.md` §1).
 - To abandon a release, delete the draft **and** remember the tag survives it;

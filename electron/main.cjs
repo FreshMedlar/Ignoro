@@ -474,12 +474,14 @@ const ZOOM_LADDER = [0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
  *    latest-mac.yml + zip + blockmap from any localhost HTTP dir and
  *    watch a real installed copy find/download/restart). Test-only seam.
  *
- * Install path: the downloaded update applies on quit (autoInstallOnAppQuit
- * — Squirrel.Mac stages natively and swaps on relaunch). The renderer
- * banner asks for an immediate restart via "lh:update-install"; we kill
- * the child server FIRST — deterministic ordering: the server lives
- * inside the .app bundle Squirrel is about to replace (extraResources),
- * and before-quit alone would race the swap. */
+ * Install path: ONLY the banner's restart does it (autoInstallOnAppQuit is
+ * false — its default is true, and with autoDownload on, that quietly replaced
+ * the running AppImage on quit, owner-found 2026-12-12). The renderer banner
+ * asks for an immediate restart via "lh:update-install"; we kill the child
+ * server FIRST — deterministic ordering: the server lives inside the .app
+ * bundle Squirrel is about to replace (extraResources), and before-quit alone
+ * would race the swap. A downloaded update therefore waits, unused, until the
+ * user asks for it. */
 const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 let autoUpdater = null; // electron-updater's, packaged builds only
 // Observational only: this snapshot NEVER gates a check, download or install.
@@ -573,7 +575,10 @@ function setupAutoUpdater() {
 		log(`auto-update: LH_UPDATE_FEED override → ${feed}`);
 	}
 	autoUpdater.autoDownload = true;
-	autoUpdater.autoInstallOnAppQuit = true;
+	// Never install behind the user's back: electron-updater's default installs
+	// a downloaded update on quit (and on Linux that replaces the running
+	// AppImage with a new versioned file). The banner is the only gate.
+	autoUpdater.autoInstallOnAppQuit = false;
 	// Fork releases are semver PRERELEASES by design (0.8.0-ignoro.1 names the
 	// upstream release they carry). electron-updater only flips this flag by
 	// itself when the INSTALLED version already has a prerelease component

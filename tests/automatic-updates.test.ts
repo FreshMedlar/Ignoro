@@ -141,7 +141,7 @@ describe("automatic-update preference gate", () => {
 		assert.equal(f.updater.checks, 1);
 		assert.equal(f.settingsReads.length, 1);
 		assert.equal(f.updater.autoDownload, true);
-		assert.equal(f.updater.autoInstallOnAppQuit, true);
+		assert.equal(f.updater.autoInstallOnAppQuit, false);
 		// Fork versions carry an -ignoro.N prerelease tag; the updater must be
 		// allowed to offer them, or no client ever receives a release.
 		assert.equal(f.updater.allowPrerelease, true);
@@ -187,6 +187,15 @@ describe("automatic-update preference gate", () => {
 			assert.equal(f.state().status, "disabled");
 		});
 	}
+
+	it("a downloaded update waits for the banner: quitting never installs it", () => {
+		const f = fixture();
+		f.run("setupAutoUpdater()");
+		// Silent download, but no install behind the user's back (owner found
+		// the default on 2026-12-12: quitting replaced the AppImage unasked).
+		assert.equal(f.updater.autoDownload, true);
+		assert.equal(f.updater.autoInstallOnAppQuit, false);
+	});
 
 	it("a dev build carries its own product name, so it gets its own profile folder", () => {
 		const f = fixture({ productName: "Ignoro Dev" });
@@ -245,13 +254,13 @@ describe("status observation never controls the updater", () => {
 		assert.equal(f.updater.checks, 3);
 	});
 
-	it("OFF does not cancel in-flight events or alter staging/install-on-quit; Restart kills server first", async () => {
+	it("OFF does not cancel in-flight events or alter staging; Restart is the only install path", async () => {
 		const f = fixture(); f.run("setupAutoUpdater()");
 		f.updater.emit("update-available", { version: "0.3.8" });
 		f.setSettings({ general: { autoUpdate: false } });
 		f.updater.emit("update-downloaded", { version: "0.3.8" }); await f.check();
 		assert.equal(f.state().status, "downloaded"); assert.equal(f.updater.checks, 0);
-		assert.equal(f.updater.autoDownload, true); assert.equal(f.updater.autoInstallOnAppQuit, true);
+		assert.equal(f.updater.autoDownload, true); assert.equal(f.updater.autoInstallOnAppQuit, false);
 		f.run("serverProcess = fixtureChild; installUpdateNow()");
 		assert.deepEqual(f.order, ["SIGTERM", "install"]);
 	});
