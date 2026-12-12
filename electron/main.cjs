@@ -44,7 +44,17 @@ const path = require("node:path");
 // renderer owns the number; this is the IPC widen target).
 const SIDEBAR_AUTOCLOSE = 928;
 
-const PRODUCT_NAME = "Ignoro";
+// The official build is "Ignoro"; a dev build stamps its own productName into
+// the packaged package.json (electron-builder.dev.yml → extraMetadata), so the
+// two installs never share a window title, a profile directory or an update
+// feed. One value, read from the packed metadata, drives all three.
+const PRODUCT_NAME = (() => {
+	const { productName } = require("../package.json");
+	return typeof productName === "string" && productName.trim() ? productName.trim() : "Ignoro";
+})();
+
+// Only the official build talks to the release feed (see setupAutoUpdater).
+const OFFICIAL_BUILD = PRODUCT_NAME === "Ignoro";
 
 // APP NAME → userData: the Application Support dir is exactly PRODUCT_NAME
 // in dev AND packaged. Packaged Electron would otherwise derive it from
@@ -539,6 +549,14 @@ function installUpdateNow() {
 function setupAutoUpdater() {
 	if (!app.isPackaged) {
 		log("auto-update: dev build — updater disabled");
+		reportUpdateStatus("disabled");
+		return;
+	}
+	// A packaged DEV build ("Ignoro Dev") must never replace itself from the
+	// release feed: it would swap a test build for an official one, and write
+	// the update into its own throwaway profile.
+	if (!OFFICIAL_BUILD) {
+		log(`auto-update: "${PRODUCT_NAME}" is a dev build — updater disabled`);
 		reportUpdateStatus("disabled");
 		return;
 	}

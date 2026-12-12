@@ -1,0 +1,28 @@
+# Dev build — a second, disposable app beside the official one (owner,
+# 2026-12-12). Same payload, different identity: its own product name, app id,
+# desktop entry, config folder and output dir, and no update feed.
+#
+# Usage: npm run desktop:dist:dev      (Linux x64; see AGENTS.md)
+# The official build is untouched: productName/appId/desktopName/artifacts and
+# directories.output all differ, so nothing here can overwrite a release.
+extends: ./electron-builder.yml
+productName: Ignoro Dev
+appId: com.ignoro.IgnoroDev
+# Two apps, two binaries: --mac dev builds need -c.mac.notarize=false (unsigned,
+# like the release) and this name keeps the AppImage's inner executable and the
+# window's WM_CLASS apart from the official app.
+executableName: ignoro-dev
+directories:
+  output: dist-dev
+# main.cjs reads productName from the PACKED package.json: it drives the window
+# title, the userData folder (~/.config/Ignoro Dev) and the updater gate.
+# desktopName is what electron-builder stamps into the .desktop file.
+extraMetadata:
+  productName: Ignoro Dev
+  desktopName: ignoro-dev.desktop
+linux:
+  artifactName: "IgnoroDev-${version}-${arch}.${ext}"
+win:
+  artifactName: "IgnoroDev-${version}-${arch}-setup.${ext}"
+mac:
+  artifactName: "IgnoroDev-${version}-${arch}.${ext}"

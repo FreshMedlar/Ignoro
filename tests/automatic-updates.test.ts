@@ -14,7 +14,7 @@ const mainFile = fileURLToPath(new URL("../electron/main.cjs", import.meta.url))
 const mainSource = readFileSync(mainFile, "utf8");
 const mainRequire = createRequire(mainFile);
 
-function fixture({ packaged = true, updaterMissing = false, platform = "darwin", home = "/fixture/home" } = {}) {
+function fixture({ packaged = true, updaterMissing = false, platform = "darwin", home = "/fixture/home", productName = "Ignoro" } = {}) {
 	let settings: string | Error = JSON.stringify({ version: 1, general: { autoUpdate: true } });
 	const settingsReads: string[] = [];
 	const order: string[] = [];
@@ -94,6 +94,8 @@ function fixture({ packaged = true, updaterMissing = false, platform = "darwin",
 			// The actual dev readiness helper is tested separately; keep this
 			// updater shell fixture entirely offline and already ready.
 			if (id === "./dev-server-readiness.cjs") return { waitForDevServer: async () => {} };
+			// main.cjs takes its product name from the packed package.json.
+			if (id === "../package.json") return { name: "ignoro", version: "0.0.0", productName };
 			if (id === "electron-updater") {
 				if (updaterMissing) throw new Error("missing updater");
 				return { autoUpdater: updater };
@@ -172,15 +174,27 @@ describe("automatic-update preference gate", () => {
 		assert.equal(f.settingsReads.length, 3);
 	});
 
-	for (const label of ["unpackaged", "missing updater"] as const) {
+	for (const label of ["unpackaged", "missing updater", "dev build"] as const) {
 		it(`${label} stays unavailable, not a saved OFF preference`, async () => {
-			const f = fixture({ packaged: label !== "unpackaged", updaterMissing: label === "missing updater" });
+			const f = fixture({
+				packaged: label !== "unpackaged",
+				updaterMissing: label === "missing updater",
+				productName: label === "dev build" ? "Ignoro Dev" : "Ignoro",
+			});
 			f.run("setupAutoUpdater()"); await f.check(true); await f.check();
 			assert.equal(f.updater.checks, 0);
 			assert.equal(f.settingsReads.length, 0);
 			assert.equal(f.state().status, "disabled");
 		});
 	}
+
+	it("a dev build carries its own product name, so it gets its own profile folder", () => {
+		const f = fixture({ productName: "Ignoro Dev" });
+		assert.equal(f.run("PRODUCT_NAME"), "Ignoro Dev");
+		assert.equal(f.run("OFFICIAL_BUILD"), false);
+		assert.equal(fixture().run("PRODUCT_NAME"), "Ignoro");
+		assert.equal(fixture().run("OFFICIAL_BUILD"), true);
+	});
 });
 
 describe("status observation never controls the updater", () => {

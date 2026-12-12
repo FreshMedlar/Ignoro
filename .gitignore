@@ -29,3 +29,6 @@ xai-credentials.json*
 
 # dev-fresh launcher scratch (fresh-user sim): disposable per launch
 .fresh-data/
+
+# dev build output (electron-builder.dev.yml): never shipped, never committed
+/dist-dev/

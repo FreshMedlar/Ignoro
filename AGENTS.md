@@ -191,6 +191,7 @@ when work lands or a new blocker appears.
 | `npm run typecheck` / `npm run lint` | tsc --noEmit / eslint |
 | `npm run build` | Next.js production build |
 | `npm run desktop:dist` | **macOS-only** packaged build (`--mac --arm64`, Apple keychain signing); Linux/Windows packages come from CI |
+| `npm run desktop:dist:dev` | Packaged **dev** app (`--linux --x64`) beside the official one: `Ignoro Dev`, own desktop entry, `dist-dev/` output, `~/.config/Ignoro Dev`; never checks for updates |
 
 Packaging on Linux by hand — the same three steps CI runs, and the only way to
 exercise a real installer while the macOS runner is unavailable:
@@ -206,11 +207,26 @@ Run it as a packaged app with
 when FUSE is unavailable; it uses `~/.config/Ignoro/data`, and `logs/main.log`
 records the loopback port, the window and the updater's result.
 
+Testing like a user without risking the real install: `npm run desktop:dist:dev`
+builds `dist-dev/IgnoroDev-<version>-x86_64.AppImage`, a second app beside the
+official one — different product name, appId (`com.ignoro.IgnoroDev`), desktop
+entry (`ignoro-dev.desktop`), executable and WM class, so both can run at once,
+and its own config folder `~/.config/Ignoro Dev` that may be corrupted or deleted
+at will. `electron-builder.dev.yml` extends the release config for exactly those
+values. `electron/main.cjs` reads `productName` from the packed `package.json`
+(it drives the window title, the userData folder and the updater gate) and
+disables the updater for any name other than `Ignoro`, so a dev build never
+replaces itself with a published release.
+
 ## Data locations (Linux)
 
 - Packaged app: `~/.config/Ignoro/data` (+ `auth.json`, `logs/`), from
-  `PRODUCT_NAME` in `electron/main.cjs` via `app.setName` and the `LH_DATA_DIR`
-  seam in `config.ts`
+  `PRODUCT_NAME` in `electron/main.cjs` — the packed `package.json`'s
+  `productName`, defaulting to `Ignoro` — via `app.setName` and the
+  `LH_DATA_DIR` seam in `config.ts`
+- Packaged dev app (`npm run desktop:dist:dev`): `~/.config/Ignoro Dev/data` —
+  disposable by design; corrupting or deleting it must never touch the official
+  profile
 - Dev shell: Chromium profile in `~/.config/Ignoro-dev`; **app data still lands
   in the repo-root `data/`**, because `npm run dev` starts the server without
   `LH_DATA_DIR`
