@@ -7,8 +7,10 @@
  * also covers a late load. The card offers Restart alongside Settings.
  * Browser builds have no window.lh and never see a push: renders null.
  *
- * Dismissing hides this version for the mounted window only; the update
- * still installs on quit (autoInstallOnAppQuit) or via Settings.
+ * Dismissing hides this version for the mounted window only. Nothing installs
+ * in the background: quitting leaves a staged update untouched
+ * (autoInstallOnAppQuit is false), so the banner or the Settings row is the
+ * only way in.
  */
 
 import { useState } from "react";
