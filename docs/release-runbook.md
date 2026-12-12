@@ -62,6 +62,17 @@ the tag is not exactly `v` + `package.json` version. The tag triggers the
   are normal and not a code problem.
 - **A re-run replays the tagged commit's workflow file.** A workflow fix
   therefore needs a new tag; re-running the old one changes nothing.
+- When the arm64 queue is what stalled the run, restart **only the mac job** —
+  never re-tag to retry it:
+  `gh run rerun <run-id> -R FreshMedlar/Ignoro --job <mac-job-id>`.
+  Always pass `-R FreshMedlar/Ignoro`: this clone also has the `upstream`
+  remote, and bare `gh` commands resolve to it, so an unpinned `gh run`,
+  `gh secret` or `gh workflow` command acts on upstream's repo instead of ours.
+- For installers without a draft release, the **Desktop build** workflow does
+  the same three platform builds, unsigned, artifacts kept 7 days, and never
+  publishes:
+  `gh workflow run "Desktop build" -R FreshMedlar/Ignoro -f platform=mac`
+  (`platform` is `all` by default, or `mac`/`windows`/`linux`).
 
 ## 5. Human-only: publish
 
