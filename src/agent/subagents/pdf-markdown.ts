@@ -259,32 +259,47 @@ function toMarkdown(blocks: readonly Block[]): string {
 		.replace(/\n\n\n/g, "\n");
 }
 
+export interface MarkdownOptions {
+	/** Probe text-less pages for drawn images (`getOperatorList`, which DECODES
+	 *  page images). Off = a text-only walk whose memory stays flat on scans:
+	 *  the catalogue's mode, where "empty" means "no text layer" and nothing is
+	 *  claimed about pixels. */
+	imageProbe?: boolean;
+	/** Release each page's pdfjs structures as soon as it is formatted. */
+	cleanup?: boolean;
+}
+
 /** Convert the given pages (default: all). Formatting is page-local so search and selected reads agree.
- * Cancellation is checked around asynchronous page work, not during synchronous pdfjs/formatting work. */
-export async function documentToMarkdown(doc: PDFDocumentProxy, pageNumbers?: readonly number[], signal?: AbortSignal): Promise<PdfPage[]> {
+ * Cancellation is checked around asynchronous page work, not during synchronous pdfjs/formatting work.
+ *
+ * Pages are formatted as they are scanned: holding every page's live proxy (and,
+ * on a scan, its decoded objects) until the walk ends is what made a big
+ * document a memory bomb — the catalogue reads page by page for the same reason. */
+export async function documentToMarkdown(doc: PDFDocumentProxy, pageNumbers?: readonly number[], signal?: AbortSignal, options: MarkdownOptions = {}): Promise<PdfPage[]> {
 	signal?.throwIfAborted();
+	const imageProbe = options.imageProbe ?? true;
 	const numbers = pageNumbers ?? Array.from({ length: doc.numPages }, (_, i) => i + 1);
-	const pages: PageScan[] = [];
+	const out: PdfPage[] = [];
 	for (const n of numbers) {
 		signal?.throwIfAborted();
 		const page = await doc.getPage(n);
-		signal?.throwIfAborted();
-		pages.push(await scanPage(page, signal));
-	}
-	const out: PdfPage[] = [];
-	for (const p of pages) {
-		signal?.throwIfAborted();
-		const number = p.page.pageNumber;
-		if (!p.lines.length) {
-			out.push({ kind: (await drawsImage(p.page, signal)) ? "image-only" : "empty", number });
-			continue;
+		try {
+			signal?.throwIfAborted();
+			const scan = await scanPage(page, signal);
+			const number = page.pageNumber;
+			if (!scan.lines.length) {
+				out.push({ kind: imageProbe && (await drawsImage(page, signal)) ? "image-only" : "empty", number });
+				continue;
+			}
+			// Judge the body below the page's largest size (often its title), falling
+			// back to the page's dominant size for uniform text. Never depend on which
+			// other pages were requested: that would change title order and search lines.
+			const top = Math.max(...scan.lines.map(roundSize));
+			const body = bodySize(scan.lines.filter((l) => roundSize(l) < top)) || bodySize(scan.lines);
+			out.push({ kind: "text", number, markdown: toMarkdown(toBlocks(titleFirst(scan.lines, body), body)) });
+		} finally {
+			if (options.cleanup) { try { await page.cleanup(); } catch { /* best effort */ } }
 		}
-		// Judge the body below the page's largest size (often its title), falling
-		// back to the page's dominant size for uniform text. Never depend on which
-		// other pages were requested: that would change title order and search lines.
-		const top = Math.max(...p.lines.map(roundSize));
-		const body = bodySize(p.lines.filter((l) => roundSize(l) < top)) || bodySize(p.lines);
-		out.push({ kind: "text", number, markdown: toMarkdown(toBlocks(titleFirst(p.lines, body), body)) });
 	}
 	signal?.throwIfAborted();
 	return out;

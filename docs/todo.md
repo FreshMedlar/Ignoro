@@ -144,3 +144,103 @@ Also left alone deliberately: the refused-job cards still read "needs a provider
 key" / "Add a key" (`art.needsProviderKey`, `art.addKey`, EN + IT). In standard
 mode the button already opens the setup dialog's sign-in stage, so the copy is
 mildly off rather than a dead end; changing it is new i18n copy in both locales.
+
+## 4. Large local PDFs kill the app — diagnosis, options, OWNER DECISION OWED
+
+Owner-reported 2026-12-21, reproduced twice on the installed `.4` build. Evidence
+from `~/.config/Ignoro`: job `job_mxxo2bu0_efade137` (kind `pdf`) was started at
+19:27:10 on `~/Downloads/The_Virginians…pdf` — **107,852,419 B ≈ 103 MiB**, an
+Internet Archive scan — and never left `activity: "pdf_info: triaging"`. At
+19:29:22 `logs/main.log` recorded `server exited (code=null signal=SIGKILL)`: the
+kernel killed the Next server child (15.9 GB RAM, **no swap**, `dmesg` not
+readable unprivileged). The turn itself had cost one model call, so this is the
+local pipeline, not the proxy.
+
+### Why it dies
+
+1. Every tool call re-reads the WHOLE file: `openDocument()` is
+   `fs.readFile` → `new Uint8Array(buffer)` (`subagents/pdf-ops.ts:67-72`) — a
+   Buffer plus a full copy, ~2× the file, before pdfjs even parses. A routine
+   reader session opens it five times (probe → info → search → extract →
+   render; `pdf_render` has its own `fs.readFileSync` at `headless.ts:656`).
+2. `pdf_info` walks EVERY page with `getTextContent()` **and**
+   `getOperatorList()` (`pdf-ops.ts:157-166`). On a scan the operator lists
+   materialize the image XObjects, so RSS grows with the whole book — that is
+   where the 2.5 minutes and the kill happened.
+3. No guard anywhere on this path: `checkPdfPath` only does `fs.stat().isFile()`
+   (`tools/jobs.ts:153`), `maxIterations` is never passed (`runner.ts:529-537`),
+   there is no wall clock, and the server child gets no `--max-old-space-size`
+   (`electron/main.cjs:226-233`).
+4. Every OTHER ingestion surface has a ceiling, which is what makes the gap an
+   oversight rather than a policy: web PDFs 25 MB (`tools/pdf-read.ts:30`),
+   figure annotation 64 MiB (`tools/pdf-figure.ts:13`), notes import 25 MB /
+   1000 pages (`lib/notes-import-limits.ts`, `app/api/graph/import/route.ts:57`).
+
+### The crash loop (handled by hand this time)
+
+`recoverStaleJobs()` re-spawns any job left `running` with no result on the next
+`/api/jobs` poll (`src/server/jobs.ts:800-810`), so opening the app again resumes
+the same read. That record was settled manually on 2026-12-21 (status `error`,
+delivery `delivered`) so launch cannot re-run it. Any future crash leaves the
+same trap — worth knowing before reporting an "app crashes on start" bug.
+
+### Done — the catalogue (owner decisions 2026-12-21)
+
+The owner's design: read the size first, and when the file is too big to triage,
+INDEX it instead — no model involved. Chosen thresholds, one refusal ceiling:
+
+| Answer | Value |
+|---|---|
+| Catalogue when | **> 64 MiB OR > 300 pages** (either axis) |
+| Refuse outright above | **512 MiB** |
+| A big PDF with no text layer | catalogue metadata only; the agent decides whether to render |
+| Who turns the catalogue into lesson material | the agent reads the index — no summarising model call |
+| Where it surfaces | folded into the existing `pdf` tool, no new tool to learn |
+
+What landed:
+
+- `src/core/pdf-limits.ts` — the ladder above as one pure `pdfReadingDecision`.
+- `src/agent/subagents/pdf-catalogue.ts` — the LLM-free index: a TEXT-ONLY page
+  walk (no operator lists, so no page image is ever decoded), `page.cleanup()`
+  after each page, the document's own outline resolved through its destination
+  table, and a cache at `data/pdf-index/<sha1(path,size,mtime)>.json` holding
+  every page's Markdown. `complete: false` when the 120 s budget ran out.
+- `src/agent/subagents/pdf-ops.ts` — one open per job (`openPdfSession`), a
+  view of the file instead of a second copy of its bytes, and `task.destroy()`
+  in a `finally` for info/extract/search (they used to leak the whole document;
+  only `pdfProbe` ever destroyed one).
+- `src/agent/subagents/pdf-reader.ts` — prepares the source once, decides the
+  mode, closes the document right after cataloguing, and serves
+  `pdf_info`/`pdf_extract`/`pdf_search` from the cache. `pdf_render` is
+  unchanged (≤6 named pages).
+- `src/agent/tools/jobs.ts` — the ceiling refuses at ADMISSION, in the teacher's
+  turn, so no job is dispatched to die.
+- `tests/pdf-catalogue.test.ts` — the ladder, the index, cache identity, search
+  and extract from cache, and the single-open session (synthetic PDF, no
+  fixture binary).
+
+Measured on the file that crashed the app (103 MiB, 496 pages):
+
+| Path | Result |
+|---|---|
+| Catalogue, cold | 496 pages in **3.2 s**, **peak RSS 732 MB**, 489 pages with text, 1 019 842 chars, cache 1.1 MB |
+| Catalogue, warm | **65 MB RSS, no open at all** — the index answers |
+| Shipped triage (`pdfInfo`, old) | **> 4.4 GB, never finished a page walk** (watchdog kill at 4.5 GB) |
+
+Still owed (not chosen, so not invented):
+
+- **the reader's own iteration cap and wall clock.** `maxIterations` is still
+  never passed (`runner.ts`), so a reader that keeps calling tools is bounded
+  only by the learner pressing END. A number is the owner's call.
+- **the whole-file open.** Even the catalogue pays ~700 MB to open a 103 MiB
+  file (pdfjs parses from `data:`). A `PDFDataRangeTransport` over `fs` would
+  make that proportional to the pages touched and would let the 512 MiB ceiling
+  rise; measured ratio today is ~6.8× the file size, which is why the ceiling is
+  where it is.
+- **no cache eviction.** `data/pdf-index/` keeps one JSON per indexed file
+  version (~1.1 MB for 500 pages) and nothing prunes it. Small, but a folder of
+  scans adds up; a size cap or an age sweep is a one-liner once the owner picks
+  a policy.
+- **`getOutline()` is empty on this book** (an Internet Archive scan), so the
+  catalogue falls back to per-page first lines. Nothing to fix; the readout says
+  so instead of pretending there is a table of contents.

@@ -10,7 +10,9 @@ import { backgroundCaptureStream, createBackgroundCapture, type BackgroundCaptur
 import { createWorkerRequestScope } from "../worker-request-admission.ts";
 import type { PdfResult, PdfToolInput } from "../../core/contracts.ts";
 import { getHeadless, type HeadlessApi } from "./headless.ts";
-import { pdfExtract, pdfInfo, pdfProbe, pdfSearch, type PdfSearchHit } from "./pdf-ops.ts";
+import { extractOf, infoOf, openPdfSession, pageTextsOf, parsePageSpec, searchPageTexts, type PdfInfo, type PdfSearchHit, type PdfSession } from "./pdf-ops.ts";
+import { catalogueExtractText, catalogueFromDoc, cataloguePageTexts, catalogueSummary, readCatalogue, writeCatalogue, type PdfCatalogue } from "./pdf-catalogue.ts";
+import { pdfReadingDecision } from "../../core/pdf-limits.ts";
 
 /**
  * The pdf-reader sub-agent (sources v0, 2026-09): reads a learner-provided
@@ -124,9 +126,9 @@ export function createPdfTools(_pdfPath: string): Record<string, Tool> {
 	};
 }
 
-/** pdf_info's body (the loop's dispatch target): the triage readout. */
-async function pdfInfoText(pdfPath: string): Promise<string> {
-	const info = await pdfInfo(pdfPath);
+/** The triage readout (small documents only: it counts page images, which
+ *  means decoding them). */
+function triageText(info: PdfInfo): string {
 	const lines = [
 		`File: ${info.path}`,
 		`Pages: ${info.page_count} (mean text length/page: ${info.mean_text_length})`,
@@ -139,8 +141,7 @@ async function pdfInfoText(pdfPath: string): Promise<string> {
 }
 
 /** pdf_extract's body: capped text extraction with the narrow-the-spec notice. */
-async function pdfExtractText(pdfPath: string, pages: string): Promise<string> {
-	const text = await pdfExtract(pdfPath, pages);
+function extractText(text: string): string {
 	if (text.length > EXTRACT_CAP) {
 		return `${text.slice(0, EXTRACT_CAP)}\n\n[Output truncated at ${EXTRACT_CAP} chars — narrow the page spec and extract in smaller batches.]`;
 	}
@@ -170,18 +171,22 @@ export async function runPdfReaderAgent(
 ): Promise<PdfResult> {
 	const maxIterations = opts.maxIterations;
 	let pdfPath = input.path;
-	let openError: string | null;
+	let prepared: PreparedSource | undefined;
 	// Source denial is an ordinary upfront PDF failure, before parsing,
 	// rendering or any model request (including direct reader invocations).
 	try {
 		pdfPath = resolveSourcePath(input.path);
-		openError = await probeReadable(pdfPath);
+		prepared = await prepareSource(pdfPath, opts.abortSignal);
 	} catch (err) {
-		openError = err instanceof Error ? err.message : String(err);
+		const reason = err instanceof Error ? err.message : String(err);
+		// Preparation is abort-aware (no point opening a 100 MiB file the learner
+		// already cancelled), but cancellation keeps the LOOP's failure shape —
+		// the contract tests pin it, and an END must never read as a bad file.
+		const brief = opts.abortSignal?.aborted ? "PDF failed: the reader crashed — aborted" : `PDF failed: ${reason}`;
+		return { path: pdfPath, question: input.question, brief, pagesRead: [], pagesConsulted: [] };
 	}
-	if (openError) {
-		return { path: pdfPath, question: input.question, brief: `PDF failed: ${openError}`, pagesRead: [], pagesConsulted: [] };
-	}
+	if (!prepared) return { path: pdfPath, question: input.question, brief: "PDF failed: the source could not be prepared", pagesRead: [], pagesConsulted: [] };
+	const { catalogue, session, mode, reason } = prepared;
 	const headless = opts.headless ?? getHeadless();
 	// No Chrome gate (Wave E, 2026-10-10): pdf_render is native now
 	// (pdfjs paints into @napi-rs/canvas in-process) — the whole pdf-reader
@@ -199,6 +204,12 @@ export async function runPdfReaderAgent(
 	const streamEngine = { ...engine, streamFn: backgroundCaptureStream(requests.streamFn, capture) };
 	const prompt = [
 		`PDF path: ${pdfPath}`,
+		`This document is ${mode === "catalogue" ? "CATALOGUED" : "small enough for a full triage"}: ${reason}.`,
+		...(mode === "catalogue"
+			? [
+				"No page image is decoded in this mode: pdf_info returns the index (page count, outline, per-page lengths and first lines), pdf_extract and pdf_search read the cached text of every page without opening the file, and pdf_render still works on the pages you name. Do not expect image counts; do not read a long document front-to-back — extract or search the pages the question needs.",
+			]
+			: []),
 		`Question (what the teacher needs from this document): ${input.question || "(no question — give a structural overview)"}`,
 		"",
 		"Read the document per your doctrine, then produce your final brief in the required format.",
@@ -265,13 +276,14 @@ export async function runPdfReaderAgent(
 				const args = (call.arguments ?? {}) as Record<string, unknown>;
 				try {
 					if (call.name === "pdf_info") {
-						opts.onActivity?.("pdf_info: triaging");
-						const r = await pdfInfoText(pdfPath);
+						opts.onActivity?.(catalogue ? "pdf_info: catalogue" : "pdf_info: triaging");
+						const r = catalogue ? catalogueSummary(catalogue) : triageText(await infoOf(session!.doc, pdfPath, opts.abortSignal));
 						toolResults.push(toolText(call.id, call.name, String(r)));
 					} else if (call.name === "pdf_extract") {
 						const spec = String(args.pages ?? "all");
 						opts.onActivity?.(`pdf_extract: ${spec}`);
-						const r = await pdfExtractText(pdfPath, spec);
+						const body = catalogue ? catalogueExtractText(catalogue, spec, parsePageSpec) : await extractOf(session!.doc, spec, opts.abortSignal);
+						const r = extractText(body);
 						toolResults.push(toolText(call.id, call.name, String(r)));
 						for (const p of specNumbers(spec, Infinity)) {
 							consulted.add(p);
@@ -285,7 +297,9 @@ export async function runPdfReaderAgent(
 						// Direct call (not the tool's execute): the loop needs the hits'
 						// pages — a hit's context lines ARE consultation, so they join
 						// the citation set (the unread-finish gate counts them).
-						const { hits } = await pdfSearch(pdfPath, query, { contextLines, literal });
+						const { hits } = catalogue
+							? { hits: searchPageTexts(cataloguePageTexts(catalogue), query, { contextLines, literal }) }
+							: { hits: searchPageTexts(await pageTextsOf(session!.doc, opts.abortSignal), query, { contextLines, literal }) };
 						for (const h of hits) consulted.add(h.page);
 						const cap = hits.slice(0, 40);
 						const body =
@@ -366,6 +380,7 @@ export async function runPdfReaderAgent(
 		const msg = err instanceof Error ? err.message : String(err);
 		return { path: pdfPath, question: input.question, brief: `PDF failed: the reader crashed — ${msg}`, pagesRead: [...read].sort((a, b) => a - b), pagesConsulted: [...consulted].sort((a, b) => a - b) };
 	} finally {
+		await session?.close();
 		requests.close();
 		capture?.finish(captureError);
 	}
@@ -408,18 +423,56 @@ function numOr(v: unknown, dflt: number): number {
 	return typeof v === "number" && Number.isFinite(v) ? v : dflt;
 }
 
-/** Cheap upfront readability probe — real parsing happens inside the tools. */
-async function probeReadable(pdfPath: string): Promise<string | null> {
+/**
+ * How this document will be read (large-PDF wave, owner decision 2026-12-21).
+ * Catalogued: `pdf_info`/`pdf_extract`/`pdf_search` read the cached index and
+ * the document is CLOSED before the first model call, so a 103 MiB scan costs
+ * one bounded pass instead of an open per tool call. Full: the session stays
+ * open for the walk. The ceiling refuses before any parse at all.
+ */
+interface PreparedSource {
+	mode: "full" | "catalogue";
+	reason: string;
+	catalogue?: PdfCatalogue;
+	session?: PdfSession;
+}
+
+/** Open the source ONCE, decide, and hand back what the dispatch needs. */
+async function prepareSource(pdfPath: string, signal?: AbortSignal): Promise<PreparedSource> {
+	const fs = await import("node:fs/promises");
+	const stat = await fs.stat(pdfPath);
+	if (!stat.isFile()) throw new Error("it is not a regular file");
+	if (stat.size === 0) throw new Error("the file is empty");
+	const bySize = pdfReadingDecision({ sizeBytes: stat.size });
+	if (bySize.mode === "refused") throw new Error(bySize.reason);
+	const cached = readCatalogue(pdfPath);
+	if (cached) {
+		// The index of THIS file version is on disk: no open, no parse, no memory.
+		return {
+			mode: "catalogue",
+			reason: `${bySize.mode === "catalogue" ? bySize.reason : "its catalogue is cached"}, ${cached.pageCount} pages indexed${cached.complete ? "" : " (partial: the time budget ran out)"}`,
+			catalogue: cached,
+		};
+	}
+	signal?.throwIfAborted();
+	// Garbage files throw pdfjs's precise error here — the same upfront gate as before.
+	const session = await openPdfSession(pdfPath, signal);
+	const decision = pdfReadingDecision({ sizeBytes: stat.size, pageCount: session.pageCount });
+	if (decision.mode === "refused") {
+		await session.close();
+		throw new Error(decision.reason);
+	}
+	if (decision.mode === "full") return { mode: "full", reason: decision.reason, session };
 	try {
-		const fs = await import("node:fs/promises");
-		const stat = await fs.stat(pdfPath);
-		if (!stat.isFile()) return "not a regular file";
-		if (stat.size === 0) return "file is empty";
-		// parse probe: pdfProbe throws pdfjs's precise error for garbage files
-		await pdfProbe(pdfPath);
-		return null;
-	} catch (err) {
-		return err instanceof Error ? err.message : String(err);
+		const catalogue = await catalogueFromDoc(
+			session.doc,
+			{ path: pdfPath, sizeBytes: stat.size, mtimeMs: stat.mtimeMs },
+			{ signal },
+		);
+		writeCatalogue(catalogue);
+		return { mode: "catalogue", reason: decision.reason, catalogue };
+	} finally {
+		await session.close();
 	}
 }
 

@@ -6,6 +6,7 @@ import type { JobRecord } from "../../core/contracts.ts";
 import type { JobStore } from "../../core/ports.ts";
 import { checkLearnerImage } from "./learner-image.ts";
 import { checkPdfPage } from "./pdf-figure.ts";
+import { pdfReadingDecision } from "../../core/pdf-limits.ts";
 import { resolveSourcePath } from "./fs-shared.ts";
 
 /**
@@ -149,10 +150,16 @@ const PDF_DESCRIPTION =
 	"continues; the brief arrives later as a new message. For quick looks at plain text or image files, use the read tool " +
 	"directly instead of dispatching. Local PDF paths follow File access settings; use ls to discover allowed folders.";
 
-/** Admission check for the pdf tool: the resolved path must be a file. */
+/** Admission check for the pdf tool: the resolved path must be a file the
+ *  reader agrees to parse. The ceiling refuses HERE, in the teacher's own turn,
+ *  because a job that would die mid-parse is worse than an error it can act on
+ *  (a 103 MiB scan OOM-killed the server on 2026-12-21 — see core/pdf-limits.ts). */
 async function checkPdfPath(absolute: string): Promise<void> {
 	try {
-		if (!(await fs.stat(absolute)).isFile()) throw new Error("it is not a regular file");
+		const stat = await fs.stat(absolute);
+		if (!stat.isFile()) throw new Error("it is not a regular file");
+		const decision = pdfReadingDecision({ sizeBytes: stat.size });
+		if (decision.mode === "refused") throw new Error(decision.reason);
 	} catch (error) {
 		const reason = (error as NodeJS.ErrnoException).code === "ENOENT" ? "no such file" : error instanceof Error ? error.message : String(error);
 		throw new Error(`Cannot open PDF ${absolute}: ${reason}`);

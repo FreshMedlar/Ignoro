@@ -1,6 +1,7 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
+import type { PDFDocumentProxy } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { documentToMarkdown, type PdfPage } from "./pdf-markdown.ts";
 
 /**
@@ -64,8 +65,28 @@ export function pdfWasmDir(): string {
 	return path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "node_modules", "pdfjs-dist", "wasm") + "/";
 }
 
-async function openDocument(filePath: string) {
-	return openPdfBytes(new Uint8Array(await fs.readFile(filePath)));
+/** Open a document straight from the file, WITHOUT copying its bytes:
+ *  `fs.readFile` already returns a Buffer (a Uint8Array), so wrapping it in
+ *  `new Uint8Array(buffer)` costs a second copy of the whole file — a needless
+ *  103 MiB on a 103 MiB scan, on every open. */
+async function openPdfFile(filePath: string, signal?: AbortSignal): Promise<Awaited<ReturnType<typeof openPdfBytes>>> {
+	signal?.throwIfAborted();
+	const buffer = await fs.readFile(filePath);
+	signal?.throwIfAborted();
+	return openPdfBytes(new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.length), signal);
+}
+
+/** One document, guaranteed teardown: every reader below is a `withDocument`
+ *  call, because a document left open keeps its parsed objects (and, on a
+ *  scan, every page's decoded images) alive for the process's lifetime.
+ *  pdfInfo/pdfExtract/pdfSearch used to leak exactly that. */
+async function withDocument<T>(filePath: string, fn: (doc: PDFDocumentProxy) => Promise<T>, signal?: AbortSignal): Promise<T> {
+	const { doc, task } = await openPdfFile(filePath, signal);
+	try {
+		return await fn(doc);
+	} finally {
+		await task.destroy().catch(() => undefined);
+	}
 }
 
 type PdfLoadingTask = Pick<import("pdfjs-dist/legacy/build/pdf.mjs").PDFDocumentLoadingTask, "promise" | "destroy">;
@@ -146,34 +167,41 @@ function mathDensity(text: string): number {
 /** Cheap validity probe: getDocument resolves only for parseable PDFs —
  *  no page walk, no text extraction (unlike pdfInfo). The reader's upfront
  *  unreadable-source gate; garbage files throw pdfjs's precise error. */
-export async function pdfProbe(filePath: string): Promise<void> {
-	const { task } = await openDocument(filePath);
+export async function pdfProbe(filePath: string, signal?: AbortSignal): Promise<void> {
+	const { task } = await openPdfFile(filePath, signal);
 	await task.destroy();
 }
 
-/** pdf_info: page count + per-page triage signals. ALWAYS run first. */
-export async function pdfInfo(filePath: string): Promise<PdfInfo> {
+/** The FULL triage walk: page count plus per-page signals. `imageCount` needs
+ *  the page's operator list, which decodes page images — cheap for a paper,
+ *  ruinous for a scanned book, which is why only the "full" reading mode asks
+ *  for it (see core/pdf-limits.ts). */
+export async function infoOf(doc: PDFDocumentProxy, filePath: string, signal?: AbortSignal): Promise<PdfInfo> {
 	const pdfjs = await loadPdfjs(); // OPS constant for the operator-list scan
-	const { doc } = await openDocument(filePath);
 	const pages: PdfPageInfo[] = [];
 	let totalText = 0;
 	for (let i = 1; i <= doc.numPages; i++) {
+		signal?.throwIfAborted();
 		const page = await doc.getPage(i);
-		const content = await page.getTextContent();
-		const text = itemsToText(content.items as unknown[]);
-		// count page images: paintImageXObject ops in the operator list
-		const ops = await page.getOperatorList();
-		let imageCount = 0;
-		for (const fn of ops.fnArray) {
-			if (fn === pdfjs.OPS.paintImageXObject) imageCount++;
+		try {
+			const content = await page.getTextContent();
+			const text = itemsToText(content.items as unknown[]);
+			// count page images: paintImageXObject ops in the operator list
+			const ops = await page.getOperatorList();
+			let imageCount = 0;
+			for (const fn of ops.fnArray) {
+				if (fn === pdfjs.OPS.paintImageXObject) imageCount++;
+			}
+			totalText += text.length;
+			pages.push({
+				page: i,
+				text_length: text.length,
+				image_count: imageCount,
+				math_density: Math.round(mathDensity(text) * 10000) / 10000,
+			});
+		} finally {
+			try { await page.cleanup(); } catch { /* best effort */ }
 		}
-		totalText += text.length;
-		pages.push({
-			page: i,
-			text_length: text.length,
-			image_count: imageCount,
-			math_density: Math.round(mathDensity(text) * 10000) / 10000,
-		});
 	}
 	return {
 		path: filePath,
@@ -181,6 +209,35 @@ export async function pdfInfo(filePath: string): Promise<PdfInfo> {
 		mean_text_length: Math.round(totalText / Math.max(doc.numPages, 1)),
 		pages,
 	};
+}
+
+/**
+ * ONE document for a whole job (large-PDF wave, owner decision 2026-12-21):
+ * the reader opens the file once and drives info / extract / search through
+ * this session instead of opening it again per call — each open of a big scan
+ * costs hundreds of MB, and the old per-call opens leaked their documents
+ * outright (only pdfProbe ever destroyed one). The caller owns `close()`;
+ * rendering still opens the file on its own (six pages, bounded by design).
+ */
+export interface PdfSession {
+	doc: PDFDocumentProxy;
+	pageCount: number;
+	close(): Promise<void>;
+}
+
+export async function openPdfSession(filePath: string, signal?: AbortSignal): Promise<PdfSession> {
+	const { doc, task } = await openPdfFile(filePath, signal);
+	let closing: Promise<void> | undefined;
+	return {
+		doc,
+		pageCount: doc.numPages,
+		close: () => (closing ??= Promise.resolve(task.destroy()).then(() => undefined, () => undefined)),
+	};
+}
+
+/** pdf_info: page count + per-page triage signals. One document, torn down. */
+export async function pdfInfo(filePath: string, signal?: AbortSignal): Promise<PdfInfo> {
+	return withDocument(filePath, (doc) => infoOf(doc, filePath, signal), signal);
 }
 
 /** Parse 'all' | '1-5' | '1,3,7' | '3' into a sorted 1-indexed page list. */
@@ -260,13 +317,17 @@ function pageMarkdown(page: PdfPage): string {
 	return page.kind === "text" ? page.markdown : "";
 }
 
-/** pdf_extract: Markdown of the requested pages, `--- Page N ---` headed. */
-export async function pdfExtract(filePath: string, pageSpec: string): Promise<string> {
-	const { doc } = await openDocument(filePath);
+/** The `--- Page N ---` body for a page spec, over an ALREADY open document. */
+export async function extractOf(doc: PDFDocumentProxy, pageSpec: string, signal?: AbortSignal): Promise<string> {
 	const pages = parsePageSpec(pageSpec, doc.numPages);
 	if (pages.length === 0) return "No pages selected — page spec matched nothing.";
-	const converted = await documentToMarkdown(doc, pages);
+	const converted = await documentToMarkdown(doc, pages, signal, { cleanup: true });
 	return converted.map((page) => `--- Page ${page.number} ---\n${pageMarkdown(page)}`).join("\n");
+}
+
+/** pdf_extract: Markdown of the requested pages, `--- Page N ---` headed. */
+export async function pdfExtract(filePath: string, pageSpec: string, signal?: AbortSignal): Promise<string> {
+	return withDocument(filePath, (doc) => extractOf(doc, pageSpec, signal), signal);
 }
 
 export interface PdfSearchHit {
@@ -279,13 +340,15 @@ export interface PdfSearchHit {
 /** pdf_search: keyword/regex across all pages with context lines.
  *  pageTexts rides along so the agent can extract a hit's full page without
  *  a second pass (the skill pipelines `search → extract` the same way). */
-export async function pdfSearch(
-	filePath: string,
+/** The pure half of a search: page → text in, hits out. Shared by the live
+ *  document walk and the CATALOGUE's cached text, so both read identically
+ *  (a catalogued book searches without opening it at all). */
+export function searchPageTexts(
+	pageTexts: Map<number, string>,
 	query: string,
 	opts?: { contextLines?: number; literal?: boolean },
-): Promise<{ hits: PdfSearchHit[]; pageTexts: Map<number, string> }> {
+): PdfSearchHit[] {
 	const contextLines = opts?.contextLines ?? 3;
-	const { doc } = await openDocument(filePath);
 	let pattern: RegExp;
 	if (opts?.literal) {
 		pattern = new RegExp(escapeRegex(query), "i");
@@ -297,11 +360,7 @@ export async function pdfSearch(
 		}
 	}
 	const hits: PdfSearchHit[] = [];
-	const pageTexts = new Map<number, string>();
-	for (const page of await documentToMarkdown(doc)) {
-		const i = page.number;
-		const text = pageMarkdown(page);
-		pageTexts.set(i, text);
+	for (const [page, text] of [...pageTexts].sort((a, b) => a[0] - b[0])) {
 		const lines = text.split("\n");
 		for (let ln = 0; ln < lines.length; ln++) {
 			if (!pattern.test(lines[ln]!)) continue;
@@ -311,10 +370,31 @@ export async function pdfSearch(
 				.slice(start, end)
 				.map((l, j) => `${start + j === ln ? ">>>" : "   "} ${l}`)
 				.join("\n");
-			hits.push({ page: i, line: ln + 1, context });
+			hits.push({ page, line: ln + 1, context });
 		}
 	}
-	return { hits, pageTexts };
+	return hits;
+}
+
+/** The page → text map of a whole document, over an ALREADY open document. */
+export async function pageTextsOf(doc: PDFDocumentProxy, signal?: AbortSignal): Promise<Map<number, string>> {
+	const pageTexts = new Map<number, string>();
+	for (const page of await documentToMarkdown(doc, undefined, signal, { cleanup: true })) {
+		pageTexts.set(page.number, pageMarkdown(page));
+	}
+	return pageTexts;
+}
+
+export async function pdfSearch(
+	filePath: string,
+	query: string,
+	opts?: { contextLines?: number; literal?: boolean },
+	signal?: AbortSignal,
+): Promise<{ hits: PdfSearchHit[]; pageTexts: Map<number, string> }> {
+	return withDocument(filePath, async (doc) => {
+		const pageTexts = await pageTextsOf(doc, signal);
+		return { hits: searchPageTexts(pageTexts, query, opts), pageTexts };
+	}, signal);
 }
 
 function escapeRegex(s: string): string {

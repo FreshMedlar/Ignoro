@@ -91,6 +91,9 @@ export * from "./local-stt.ts";
 // shape its success line describes, hence this type-only re-export.
 export type { ChatDeleteMode, ChatDeletionStats } from "./graph-deletion.ts";
 export * from "./settings-resolution.ts";
+// pdf-limits.ts (large-PDF wave, 2026-12-21): the size/page thresholds that make
+// a big document a CATALOGUE instead of a full triage, and the refusal ceiling.
+export * from "./pdf-limits.ts";
 // model-policy.ts (server-steered models, 2026-12-09): the proxy's ordered
 // preference list, its parsing and the first-servable pick — pure.
 export * from "./model-policy.ts";
