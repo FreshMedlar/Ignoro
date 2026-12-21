@@ -44,7 +44,7 @@ import {
 	extractionEnabled,
 	graphToolsEnabled,
 	resolveConversationSpec,
-	resolveRoleSpec,
+	resolveEffectiveRoleSpec,
 } from "../core/settings-resolution.ts";
 import { modelsNotConfigured, providerKeyMissing as providerKeyMissingEnvelope, ROLE_SLOT, type ModelSlotName, type ProviderKeyMissing } from "../core/settings.ts";
 import { beginTurn, endTurn, isTurnRunning } from "./turn-liveness.ts";
@@ -172,16 +172,21 @@ setTurnRunner(async (chatId, input) => {
 	await res.arrayBuffer().catch(() => undefined);
 	return res.status;
 });
-/** The settings-resolved engine for one role — BYOK (owner, 2026-09-22):
- *  the chain (role override → slot → NOTHING) may end empty, and undefined
- *  flows through to the per-need refusal gates (runner/extraction), read
- *  FRESH so a settings PUT between dispatch and spawn lands. */
+/** The settings-resolved engine for one role — the OVERLAID settings, the
+ *  same ones the conversation runs (owner ruling 2026-12-21): standard mode
+ *  steers roles from the proxy's model policy too, and reading the raw record
+ *  here let a stale BYOK slot refuse every background job — the pdf reader and
+ *  the researcher both died with "no DeepSeek key" while the turn ran fine.
+ *  `effectiveSettings()` reads the record FRESH on every call (a settings PUT
+ *  between dispatch and spawn still lands) and applies the cached policy, so
+ *  the chain (role override → slot → NOTHING) may end empty and undefined
+ *  flows through to the per-need refusal gates (runner/extraction). */
 function resolveStageProvider(role: ModelRole): string | undefined {
-	return resolveRoleSpec(role, stores.settingsStore.readSettings())?.provider;
+	return resolveEffectiveRoleSpec(role, effectiveSettings())?.provider;
 }
 
 function resolveEngine(role: ModelRole): PiEngine | undefined {
-	const spec = resolveRoleSpec(role, stores.settingsStore.readSettings());
+	const spec = resolveEffectiveRoleSpec(role, effectiveSettings());
 	return spec ? piEngineForSpec(spec, true, undefined, retentionForSlot(ROLE_SLOT[role])) : undefined;
 }
 

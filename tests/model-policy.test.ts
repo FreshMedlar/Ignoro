@@ -16,6 +16,7 @@ import {
 	firstServableId,
 	parseModelPolicy,
 	policyChain,
+	resolveEffectiveRoleSpec,
 	resolveSettings,
 	withPolicy,
 	type ModelPolicy,
@@ -199,6 +200,30 @@ describe("withPolicy", () => {
 		// Unnamed role: its own stored override survives, riding the pinned tier.
 		assert.equal(out.agent.models.researcher?.id, "claude");
 		assert.equal(out.agent.models.researcher?.provider, "anthropic");
+	});
+
+	// The engine seam (owner, 2026-12-21): jobs and pipeline stages read the
+	// OVERLAID view, so a stored slot the policy already replaced cannot make
+	// them run a model — or demand a key — the site never chose.
+	it("resolves a slot-riding role (pdfReader) from the policy's tier, not the record's stale slot", () => {
+		const stored = resolveSettings({
+			version: 1,
+			models: {
+				strong: { model: { provider: "deepseek", id: "deepseek-flash" } },
+				cheap: { model: { provider: "deepseek", id: "deepseek-flash" } },
+				vision: { model: { provider: "deepseek", id: "deepseek-flash" } },
+			},
+		});
+		const out = pinned({ version: 1, models: ["subq-savant-1.4"] }, stored);
+		for (const role of ["pdfReader", "prober", "teacher"] as const) {
+			assert.deepEqual(resolveEffectiveRoleSpec(role, out), { provider: MODEL_POLICY_PROVIDER, id: "subq-savant-1.4" }, role);
+		}
+	});
+
+	it("resolves a background role from its own resolved entry, and nothing when the chain is empty", () => {
+		const out = pinned({ version: 1, models: ["subq-savant-1.4"], roles: { researcher: { model: "deepseek-flash" } } });
+		assert.deepEqual(resolveEffectiveRoleSpec("researcher", out), { provider: MODEL_POLICY_PROVIDER, id: "deepseek-flash" });
+		assert.equal(resolveEffectiveRoleSpec("pdfReader", resolveSettings(null)), undefined, "no model anywhere refuses honestly");
 	});
 
 	it("leaves everything else in the record alone", () => {

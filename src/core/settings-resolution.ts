@@ -115,6 +115,25 @@ export interface EffectiveSettings {
 	customProvider: { baseUrl: string; models: CustomModel[]; overrides: Record<string, CustomModelOverride>; manualModels: string[] };
 }
 
+/** Resolve one role's spec from the OVERLAID settings (standard mode, owner
+ *  ruling 2026-12-21): background work reads the same view the conversation
+ *  runs, so the proxy's model policy steers jobs and pipeline stages instead
+ *  of them drawing a stored slot the policy already replaced. A background
+ *  role keeps its own resolved entry (override → slot, already flattened by
+ *  `resolveSettings` and rewritten by `withPolicy`); every other role —
+ *  prober, teacher, pdfReader, sideQuestion — rides its slot (ROLE_SLOT).
+ *  undefined = that chain came up empty and the per-need refusal gates fire.
+ *  `cacheRetention` is not part of a role spec; the caller reads it per slot. */
+export function resolveEffectiveRoleSpec(role: ModelRole, settings: EffectiveSettings): EffectiveModelSpec | undefined {
+	const own = (BACKGROUND_MODEL_ROLES as readonly string[]).includes(role)
+		? settings.agent.models[role as BackgroundModelRole]
+		: undefined;
+	if (own) return own;
+	const slot = settings.models[ROLE_SLOT[role] as ModelSlotName];
+	if (!slot) return undefined;
+	return { provider: slot.provider, id: slot.id, ...(slot.thinkingLevel !== undefined ? { thinkingLevel: slot.thinkingLevel } : {}) };
+}
+
 /** The conversation pair's chain (BYOK, owner 2026-09-22): the chat's own
  *  model override over the STRONG slot, each field independent (a bare
  *  chat thinking level rides the strong slot's model). null = no model
@@ -155,8 +174,13 @@ export function resolveSideQuestionSpec(chat: ChatSettings | undefined, record: 
  *  conversation pair (prober/teacher) resolves the same chain MINUS the
  *  role override (their override is the chat's own settings — the
  *  chat-handler overlays it itself). undefined = the chain came up
- *  empty; the per-need refusal gates fire on exactly that. This is the
- *  engine wiring's one call. */
+ *  empty; the per-need refusal gates fire on exactly that.
+ *
+ *  RECORD-level view: this is the chain's definition over the stored record
+ *  (dev builds, tests, and `resolveSettings`' per-role projection). Production
+ *  engines resolve the SAME chain over the OVERLAID settings instead
+ *  (`resolveEffectiveRoleSpec`), so standard mode's model policy reaches
+ *  background work — see owner ruling 2026-12-21. */
 export function resolveRoleSpec(role: ModelRole, record: UserSettings | null): EffectiveModelSpec | undefined {
 	const bg = BACKGROUND_MODEL_ROLES as readonly string[];
 	const override = bg.includes(role) ? record?.agent?.models?.[role as BackgroundModelRole] : undefined;

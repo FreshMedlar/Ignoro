@@ -111,7 +111,7 @@ describe("isModelsRefusal — the job-record matcher", () => {
 
 describe("providerKeyMissing — the envelope factory (provider-key interlude, 2026-09-25)", () => {
 	it("names the provider from the curated label and carries the exact machine code", () => {
-		const envelope = providerKeyMissing("openrouter", ["strong"]);
+		const envelope = providerKeyMissing("openrouter", ["strong"], false);
 		assert.deepEqual(envelope, {
 			error: "No OpenRouter key is set — add one in Settings → Providers",
 			code: PROVIDER_KEY_MISSING_CODE,
@@ -122,8 +122,24 @@ describe("providerKeyMissing — the envelope factory (provider-key interlude, 2
 	});
 
 	it("an unknown provider falls back to its raw id as the label", () => {
-		const envelope = providerKeyMissing("weird", ["cheap"]);
+		const envelope = providerKeyMissing("weird", ["cheap"], false);
 		assert.equal(envelope.error, "No weird key is set — add one in Settings → Providers");
+	});
+
+	// Standard mode has no Providers page: the refusal must name the sign-in
+	// (owner, 2026-12-21 — a pdf job told a signed-in user to add a DeepSeek
+	// key, which that mode has no screen for).
+	it("standard mode points at the Ignoro sign-in, never at a Providers page, and still names the provider", () => {
+		assert.equal(
+			providerKeyMissing("deepseek", ["vision"]).error,
+			"No DeepSeek key is set — sign in again to Ignoro to continue",
+			"the default wording is the standard-mode one",
+		);
+		assert.equal(
+			providerKeyMissing("ignoro", ["strong"]).error,
+			"No Ignoro key is set — sign in again to Ignoro to continue",
+			"the proxy carries its own label instead of the raw id",
+		);
 	});
 });
 
@@ -151,9 +167,11 @@ describe("isProviderKeyRefusal — the job-record matcher (provider-key interlud
 		assert.equal(isProviderKeyRefusal("FAILED: headless crashed"), false);
 		assert.equal(isProviderKeyRefusal(modelsNotConfigured(["strong"]).error), false, "the models refusal is a different failure");
 	});
-	it("names the Providers section, and still matches job records saved with the old Keys wording", () => {
-		assert.equal(providerKeyMissing("openai", ["cheap"]).error, "No OpenAI key is set — add one in Settings → Providers");
+	it("matches job records saved with every wording generation, and never a real failure", () => {
+		assert.equal(isProviderKeyRefusal("No OpenAI key is set — add one in Settings → Providers"), true);
 		assert.equal(isProviderKeyRefusal("No OpenAI key is set — add one in Settings → Keys"), true);
+		assert.equal(isProviderKeyRefusal(providerKeyMissing("openai", ["cheap"]).error), true, "the current standard-mode wording");
+		assert.equal(isProviderKeyRefusal(providerKeyMissing("openai", ["cheap"], false).error), true, "the dev/BYOK wording");
 	});
 });
 

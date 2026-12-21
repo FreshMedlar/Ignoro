@@ -97,3 +97,50 @@ updates. The staged download waits in `~/.cache/<name>-updater/pending`
 (~210 MB) and is revalidated rather than re-downloaded, and the banner comes
 back on every launch because dismissal is per-window. If that turns out to be
 too quiet, the follow-up is a prompt on quit, not a return to silent installs.
+
+## 3. Background work now rides the model policy — one owner decision left
+
+Found on the installed `.4` build (2026-12-21): handing the app a PDF produced
+`PDF failed: No DeepSeek key is set — add one in Settings → Providers`, and the
+research job dispatched in the same turn refused identically (`logs/main.log`:
+`provider_key_missing`, `provider: deepseek`, `slots: ["vision"]` / `["cheap"]`).
+The conversation ran fine on `ignoro/deepseek-v4-1-flash-1017`: only BACKGROUND
+work was broken, because the job and pipeline-stage engines resolved the RAW
+settings record (`resolveRoleSpec(role, settingsStore.readSettings())`) while the
+policy overlay existed only in `effectiveSettings()`. A profile that still
+carried BYOK slots therefore had every sub-agent demand a key standard mode has
+no screen for — and the site's per-tier/per-role model and reasoning choices
+never reached background work at all.
+
+Fixed (owner-approved 2026-12-21): `resolveEffectiveRoleSpec` in
+`src/core/settings-resolution.ts` resolves a role from the OVERLAID settings (the
+view the conversation already used), `chat-handler` wires both seams through it,
+and `providerKeyMissing` now speaks standard mode — `… key is set — sign in again
+to Ignoro to continue` — while the matcher still recognises the two earlier
+wordings so old job records keep their info tone. Verified against a copy of the
+live profile with the failing BYOK slots reinstated: before = `deepseek` with no
+key, after = `ignoro/deepseek-v4-1-flash-1017` with the key present.
+
+Still owed — an OWNER DECISION, not a bug to guess at: `withPolicy` gives a
+background role the policy does not name its own base entry, which is the
+record's override **or** the record's slot. With a policy that names only the
+tiers (`models` + `slots`, no `roles`) and a stale BYOK slot in the record, a
+background role still resolves that stored slot (reproduced: `researcher`,
+`visualMaker`, `extractor` stay `deepseek` while `pdfReader` is corrected). The
+2026-12-09 note says an unnamed role "resolves through its slot like everything
+else", but the 2026-12-10 one says it "keeps its own override", and `base` can no
+longer tell an override from a slot-derived model. Today's live policy names
+every role, so this is latent. Deciding it means choosing whether a stored
+per-role model override may survive the overlay in standard mode.
+
+Same class, not touched: side questions still resolve through
+`resolveSideQuestionSpec(chat.settings, readSettings())` (`src/server/side-chat.ts`),
+so a stale BYOK strong slot would refuse a side question the same way. It reads
+the chat's own thinking level as well, so making it use the overlaid view is a
+separate, conversation-side decision rather than a mechanical port of the job
+seam.
+
+Also left alone deliberately: the refused-job cards still read "needs a provider
+key" / "Add a key" (`art.needsProviderKey`, `art.addKey`, EN + IT). In standard
+mode the button already opens the setup dialog's sign-in stage, so the copy is
+mildly off rather than a dead end; changing it is new i18n copy in both locales.

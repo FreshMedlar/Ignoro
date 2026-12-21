@@ -30,7 +30,7 @@
 
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import type { CacheRetention } from "@earendil-works/pi-ai";
-import { AUTH_PROVIDER_KEYS } from "./auth-keys.ts";
+import { AUTH_PROVIDER_KEYS, IGNORO_PROVIDER } from "./auth-keys.ts";
 import { CLAUDE_CODE_PROVIDER } from "./contracts/claude-code.ts";
 import type { ModelRole } from "../../config.ts";
 import type { ChatSettings } from "./contracts/chat.ts";
@@ -182,11 +182,22 @@ export interface ProviderKeyMissing {
 const PROVIDER_KEY_MISSING_TAIL = "key is set — add one in Settings → Providers";
 /** The tail before the section was renamed; job records saved then still carry it. */
 const LEGACY_PROVIDER_KEY_MISSING_TAIL = "key is set — add one in Settings → Keys";
+/** Standard mode has ONE credential — the Ignoro sign-in — and no Providers
+ *  page at all, so its refusal must name the sign-in instead of a section the
+ *  user cannot open (owner, 2026-12-21, after a background job refused with
+ *  the BYOK wording and pointed at a page standard mode never shows). The
+ *  provider is still named: a slot left over from an earlier BYOK record can
+ *  be the one that refuses, and saying whose key is gone keeps the line
+ *  honest — `provider` in the envelope carries the same fact for machines. */
+const STANDARD_KEY_MISSING_TAIL = "key is set — sign in again to Ignoro to continue";
 const CLAUDE_CODE_UNAVAILABLE = "Claude Code is unavailable. Enable and set it up in Settings → Providers.";
-export function providerKeyMissing(provider: string, slots: ModelSlotName[]): ProviderKeyMissing {
-	const label = AUTH_PROVIDER_KEYS.find((p) => p.id === provider)?.label ?? provider;
+export function providerKeyMissing(provider: string, slots: ModelSlotName[], standardMode: boolean = STANDARD_USER_SETTINGS): ProviderKeyMissing {
+	const label = AUTH_PROVIDER_KEYS.find((p) => p.id === provider)?.label
+		?? (provider === IGNORO_PROVIDER.id ? IGNORO_PROVIDER.label : provider);
 	return {
-		error: provider === CLAUDE_CODE_PROVIDER ? CLAUDE_CODE_UNAVAILABLE : `No ${label} ${PROVIDER_KEY_MISSING_TAIL}`,
+		error: provider === CLAUDE_CODE_PROVIDER
+			? CLAUDE_CODE_UNAVAILABLE
+			: `No ${label} ${standardMode ? STANDARD_KEY_MISSING_TAIL : PROVIDER_KEY_MISSING_TAIL}`,
 		code: PROVIDER_KEY_MISSING_CODE,
 		provider,
 		slots,
@@ -197,7 +208,8 @@ export function providerKeyMissing(provider: string, slots: ModelSlotName[]): Pr
  * scary-error) — the envelope's home module owns the string so the
  * writer and the matcher can never drift. */
 export function isProviderKeyRefusal(error: string | undefined): boolean {
-	return !!error && (error.endsWith(PROVIDER_KEY_MISSING_TAIL) || error.endsWith(LEGACY_PROVIDER_KEY_MISSING_TAIL) || error === CLAUDE_CODE_UNAVAILABLE);
+	return !!error && (error.endsWith(PROVIDER_KEY_MISSING_TAIL) || error.endsWith(LEGACY_PROVIDER_KEY_MISSING_TAIL)
+		|| error.endsWith(STANDARD_KEY_MISSING_TAIL) || error === CLAUDE_CODE_UNAVAILABLE);
 }
 /** The typed throw for in-process seams (extraction pipeline) — the
  * ProviderKeyMissing sibling of ModelsNotConfiguredError: callers catch

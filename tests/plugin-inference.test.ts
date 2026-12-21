@@ -342,7 +342,7 @@ test("dispatch-time host refusals retain safe Error.message while cancellation r
 	const engine = await f.adapter.engineFor(spec, "user");
 	f.removeKey();
 	const refused = await collect(engine.streamFn(engine.model, normalizeContext({ messages: [] }), {}));
-	assert.match((refused.at(-1) as { error: AssistantMessage }).error.errorMessage!, /key is set.*Settings/);
+	assert.match((refused.at(-1) as { error: AssistantMessage }).error.errorMessage!, /key is set/);
 	for (const thrown of [new Error("Selected connection disconnected mid-run; reconnect explicitly"), "opaque non-Error refusal"]) {
 		const adapter = createPluginInference({ signal: f.signal.signal, dataDirectory: f.directory }, {
 			...f.deps, providerKeyPresent: () => true,
