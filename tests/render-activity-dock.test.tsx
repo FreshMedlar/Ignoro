@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { ActivitySection, formatElapsed, toBlobs, type ActivityFeed, type FeedExtraction } from "../components/activity-dock.tsx";
 import { formatCredits, formatTokens } from "../components/usage-format.ts";
 import { jobCost } from "../src/server/pricing.ts";
-import { ignoroModelSeeds, syncIgnoroProvider } from "../src/server/ignoro-provider.ts";
+import { ignoroModelRef, ignoroSeed, seedCost, withIgnoroProvider } from "./fork-fixtures.ts";
 
 // The section's pure layer: folds, formatting, and blob order — then the SSR
 // render (blobs, "—" doctrine, the abort affordance, the always-present
@@ -88,37 +88,29 @@ describe("activity dock pure layer", () => {
 		assert.ok(blobs.every((b) => b.chatId === "src_a"), "abort identity stays source-scoped");
 	});
 
-	it("uses the server's price projection at OUR published rates; absent pricing is null, never zero", () => {
-		// Our relay seed carries the rates our proxy actually bills, so this
-		// assertion does not move when pi re-prices a catalogue model.
-		const seed = ignoroModelSeeds().find((m) => m.id === "deepseek-v4-1-flash-1017")!;
-		const model = `ignoro:${seed.id}`;
-		const previous = process.env.IGNORO_API_KEY;
-		process.env.IGNORO_API_KEY = "test-key";
-		syncIgnoroProvider();
-		const priced = job({
-			usage: {
-				model,
-				inputTokens: 10_000,
-				outputTokens: 1000,
-				cacheReadTokens: 5000,
-				cacheWriteTokens: 0,
-				reasoningTokens: 0,
-				steps: 2,
-			},
-		});
-		const blob = toBlobs({ jobs: [priced], extractions: [] })[0]!;
-		// Fresh input is priced directly, never reduced by cache reads.
-		const expected = (10_000 * seed.cost.input + 1_000 * seed.cost.output + 5_000 * seed.cost.cacheRead) / 1_000_000;
-		assert.ok(blob.cost !== null && Math.abs(blob.cost - expected) < 1e-9, `cost ${blob.cost} == ${expected}`);
-		const missingProjection = toBlobs({ jobs: [{ ...priced, costUsd: undefined }], extractions: [] })[0]!;
-		assert.equal(missingProjection.cost, null, "the browser must not invent a fallback price");
-		const absent = toBlobs({ jobs: [job()], extractions: [] })[0]!;
-		assert.equal(absent.cost, null);
-		if (previous === undefined) delete process.env.IGNORO_API_KEY;
-		else process.env.IGNORO_API_KEY = previous;
-		syncIgnoroProvider();
-	});
+	it("uses the server's price projection at OUR published rates; absent pricing is null, never zero", () =>
+		withIgnoroProvider(async () => {
+			const seed = await ignoroSeed();
+			const priced = job({
+				usage: {
+					model: ignoroModelRef(seed),
+					inputTokens: 10_000,
+					outputTokens: 1000,
+					cacheReadTokens: 5000,
+					cacheWriteTokens: 0,
+					reasoningTokens: 0,
+					steps: 2,
+				},
+			});
+			const blob = toBlobs({ jobs: [priced], extractions: [] })[0]!;
+			// Fresh input is priced directly, never reduced by cache reads.
+			const expected = seedCost(seed, { input: 10_000, output: 1_000, cacheRead: 5_000 });
+			assert.ok(blob.cost !== null && Math.abs(blob.cost - expected) < 1e-9, `cost ${blob.cost} == ${expected}`);
+			const missingProjection = toBlobs({ jobs: [{ ...priced, costUsd: undefined }], extractions: [] })[0]!;
+			assert.equal(missingProjection.cost, null, "the browser must not invent a fallback price");
+			const absent = toBlobs({ jobs: [job()], extractions: [] })[0]!;
+			assert.equal(absent.cost, null);
+		}));
 
 	it("a key-refused job reads as info — 'needs a provider key' (zero-keys wave, 66dbea9)", () => {
 		const refused = job({
@@ -271,38 +263,32 @@ describe("activity section render", () => {
 	});
 
 
-	it("shows total running cost when jobs are priced, in OUR credits", () => {
-		const seed = ignoroModelSeeds().find((m) => m.id === "deepseek-v4-1-flash-1017")!;
-		const previous = process.env.IGNORO_API_KEY;
-		process.env.IGNORO_API_KEY = "test-key";
-		syncIgnoroProvider();
-		const usage = {
-			model: `ignoro:${seed.id}`,
-			inputTokens: 10_000,
-			outputTokens: 1000,
-			cacheReadTokens: 0,
-			cacheWriteTokens: 0,
-			reasoningTokens: 0,
-			steps: 1,
-		};
-		const html = renderToStaticMarkup(
-			<ActivitySection
-				feed={{
-					jobs: [
-						job({ id: "a", usage }),
-						job({ id: "b", usage, createdAt: new Date(NOW - 20_000).toISOString() }),
-					],
-					extractions: [],
-				}}
-			/>,
-		);
-		// two identical jobs at our per-1M rates, folded into wallet credits
-		const perJob = (10_000 * seed.cost.input + 1_000 * seed.cost.output) / 1_000_000;
-		assert.match(html, new RegExp(`activity-total-cost[^>]*>${formatCredits(perJob * 2)}<`));
-		if (previous === undefined) delete process.env.IGNORO_API_KEY;
-		else process.env.IGNORO_API_KEY = previous;
-		syncIgnoroProvider();
-	});
+	it("shows total running cost when jobs are priced, in OUR credits", () =>
+		withIgnoroProvider(async () => {
+			const seed = await ignoroSeed();
+			const usage = {
+				model: ignoroModelRef(seed),
+				inputTokens: 10_000,
+				outputTokens: 1000,
+				cacheReadTokens: 0,
+				cacheWriteTokens: 0,
+				reasoningTokens: 0,
+				steps: 1,
+			};
+			const html = renderToStaticMarkup(
+				<ActivitySection
+					feed={{
+						jobs: [
+							job({ id: "a", usage }),
+							job({ id: "b", usage, createdAt: new Date(NOW - 20_000).toISOString() }),
+						],
+						extractions: [],
+					}}
+				/>,
+			);
+			// two identical jobs at our per-1M rates, folded into wallet credits
+			assert.match(html, new RegExp(`activity-total-cost[^>]*>${formatCredits(seedCost(seed, { input: 10_000, output: 1_000 }) * 2)}<`));
+		}));
 
 	it("expanded card: END stays on the face row, the title isn't repeated (#450)", async () => {
 		const dom = parseHTML("<html><body><div id='root'></div></body></html>");

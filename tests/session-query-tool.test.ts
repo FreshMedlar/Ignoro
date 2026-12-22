@@ -14,6 +14,7 @@ process.env.OPENROUTER_API_KEY = "fixture-presence-only";
 const { chatStore } = await import("../src/store/chats.ts");
 const { jobStore } = await import("../src/store/jobs.ts");
 const { writeSettings } = await import("../src/store/settings.ts");
+const { configureStrongSlot } = await import("./fork-fixtures.ts");
 const { createProberAgent, createTeacherAgent, createPracticeAgent } = await import("../src/agent/teacher-agent.ts");
 const { composeSideChatInstructions } = await import("../src/agent/side-chat.ts");
 const { runResearcherAgent } = await import("../src/agent/subagents/researcher.ts");
@@ -40,8 +41,9 @@ const chronology = `SELECT a.session_id, a.at_ms, q.message_index AS posed_at, a
 
 test("a fresh prober can retrieve both attempts, distinguish prior cues and pose a targeted follow-up offline", async () => {
 	// Standard mode ignores a chat record's model pin and runs the strong slot
-	// (owner 2026-12-10), so the fixture configures the slot itself.
-	writeSettings({ graph: { enabled: false }, models: { strong: { model, reasoning: "medium" } } });
+	// (owner 2026-12-10): the fixture writes the slot, not a chat pin.
+	writeSettings({ graph: { enabled: false } });
+	await configureStrongSlot(model);
 	chatStore.saveSettings(newSession.id, { model });
 	const faux = createFauxCore({});
 	const readResult = <Result,>(message: { content?: unknown } | undefined): Result => {

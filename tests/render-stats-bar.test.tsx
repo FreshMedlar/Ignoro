@@ -6,7 +6,7 @@ import { sessionCost } from "../src/server/pricing.ts";
 import { ModelControl, catalogLimits } from "../components/model-picker.tsx";
 import type { ModelCatalogEntry, ModelCatalogResponse } from "../src/core/contracts.ts";
 import { formatCredits, prettyModel } from "../components/usage-format.ts";
-import { ignoroModelSeeds, syncIgnoroProvider } from "../src/server/ignoro-provider.ts";
+import { ignoroModelRef, ignoroSeed, seedCost, withIgnoroProvider } from "./fork-fixtures.ts";
 import type { ChatSettings, TurnUsage } from "../src/core/contracts.ts";
 
 // The stats bar: folds only (no cost math in the component), the "—"
@@ -51,37 +51,26 @@ describe("stats bar", () => {
 		assert.match(html, /▾/);
 	});
 
-	it("folds context + cost from the turns log, priced by OUR published rates (not pi's)", () => {
-		// Our relay seed is the priced model: its rates come from
-		// src/server/ignoro-provider.ts (a mirror of ignoro-billing), so this
-		// assertion cannot drift when pi re-prices a catalogue model.
-		const seed = ignoroModelSeeds().find((m) => m.id === "deepseek-v4-1-flash-1017")!;
-		const model = `ignoro:${seed.id}`;
-		const previous = process.env.IGNORO_API_KEY;
-		process.env.IGNORO_API_KEY = "test-key";
-		syncIgnoroProvider();
-		try {
+	it("folds context + cost from the turns log, priced by OUR published rates (not pi's)", () =>
+		withIgnoroProvider(async () => {
+			// Our relay seed carries the rates the proxy bills, so this cannot
+			// drift when pi re-prices a catalogue model (tests/fork-fixtures.ts).
+			const seed = await ignoroSeed();
+			const model = ignoroModelRef(seed);
 			const turns = [turn({ model }), turn({ id: "t2", messageId: "m2", model })];
 			const html = renderToStaticMarkup(
 				<StatsBar turns={turns} contextTokens={11_000} pricing={sessionCost({ turns })} />,
 			);
-		// last turn's last call: 10k in + 1k out = 11k. The LIMIT is the
-		// live catalog's — and the bar doesn't hold the index yet (the
-		// catalog join lands with the UI chunk), so the meter renders
-		// USAGE-ONLY (owner amendment: never a fallback window).
-		assert.match(html, /data-testid="stats-context">11k</);
-			// 10k in + 1k out per turn, twice, at our own per-1M rates.
-			const perTurn = (10_000 * seed.cost.input + 1_000 * seed.cost.output) / 1_000_000;
+			// last turn's last call: 10k in + 1k out = 11k. The LIMIT is the
+			// live catalog's — and the bar doesn't hold the index yet, so the
+			// meter renders USAGE-ONLY (owner amendment: never a fallback window).
+			assert.match(html, /data-testid="stats-context">11k</);
+			const perTurn = seedCost(seed, { input: 10_000, output: 1_000 });
 			assert.match(html, new RegExp(`data-testid="stats-cost">${formatCredits(perTurn * 2)}<`));
 			// the turn log still folds the ACTUAL models billed; the retired
 			// model pill renders nothing at all
 			assert.ok(!html.includes('data-testid="stats-model"'));
-		} finally {
-			if (previous === undefined) delete process.env.IGNORO_API_KEY;
-			else process.env.IGNORO_API_KEY = previous;
-			syncIgnoroProvider();
-		}
-	});
+		}));
 
 	it("shows — for cost when every turn is unpriceable, never a fake $0", () => {
 		const html = renderToStaticMarkup(
