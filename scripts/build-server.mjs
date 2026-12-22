@@ -87,11 +87,17 @@ buildPluginAuthoring({ root: ROOT, standalone: true });
 // plugins/ (authoring sources/tests), dist/ (previous installers), and the development Electron
 // runtime (the demo helper's dev-only require). Neither belongs in the
 // server: packaged helpers use process.execPath, the app's own binary.
+// dist-dev/ joins them (2026-12-22): it is npm run desktop:dist:dev's whole
+// output — an unpacked Electron app — and the sweep copied it into the
+// standalone by the same route, so a local build with dist-dev present
+// packaged a 680MB stale dev app and the AppImage came out 589MB instead of
+// 210MB. CI never has the directory, which is why only local builds bloated.
 // Remove ONLY these standalone-root paths AFTER tracing — excluding a
-// generic dist/** earlier broke pi-ai / pi-agent-core's runtime dist/.
-// Never touch ROOT/dist or ROOT/node_modules/electron (the running app
-// and the build runtime); native canvas/resvg packages stay untouched.
-for (const extra of ["plugins", "dist", path.join("node_modules", "electron")]) {
+// generic dist*/** earlier would break pi-ai / pi-agent-core's runtime dist/.
+// Never touch ROOT/dist, ROOT/dist-dev or ROOT/node_modules/electron (the
+// running app, the sibling dev build and the build runtime); native
+// canvas/resvg packages stay untouched.
+for (const extra of ["plugins", "dist", "dist-dev", path.join("node_modules", "electron")]) {
 	const target = path.join(STANDALONE, extra);
 	if (exists(target)) {
 		fs.rmSync(target, { recursive: true, force: true });
