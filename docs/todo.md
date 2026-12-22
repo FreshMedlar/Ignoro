@@ -5,10 +5,19 @@ The single list of what is left. The per-release procedure is
 remaining Italian click-through are [i18n-todo.md](i18n-todo.md); process rules
 are `AGENTS.md`.
 
-State: **shipped.** `v0.8.0-ignoro.4` is the published release (2026-12-12
-14:19 UTC, 11 assets, macOS unsigned, marked Latest); the site's three page
-files and its live `/download` point at it. Upstream merges are closed — see
-`AGENTS.md`.
+State: **the 0.9.3 merge is on `main`; the release is not cut yet.**
+`v0.8.0-ignoro.4` is still the published release (2026-12-12 14:19 UTC, 11
+assets, macOS unsigned, marked Latest) and the site's three page files and its
+live `/download` point at it. `v0.8.0-ignoro.5` exists only as an **unpublished
+draft** (run from 2026-12-22 16:02 UTC, mac job short of arm64 runners) — it
+never shipped and is superseded.
+
+`main` now carries the upstream **0.9.0–0.9.3** merge as version
+`0.9.3-ignoro.1` (97 upstream commits, typecheck/lint/`npm test` green:
+6688 tests, 4 skipped, 0 failing). The sync is open again — see `AGENTS.md` →
+*Upstream merges*. Cutting `v0.9.3-ignoro.1` is the ordinary checklist in
+[release-runbook.md](release-runbook.md); it supersedes the `.5` draft, which
+can be deleted.
 
 
 ## 1. macOS signing + notarization — deferred, nothing to do until the owner decides
@@ -77,7 +86,7 @@ Deliberately not covered: a token refused *mid-turn* still shows the proxy's JSO
 in the chat error, because recovery runs at the next catalog refresh (app start,
 or the models route), not inside the failing request.
 
-### 2b. Owed — `v0.8.0-ignoro.5`, a downloaded update installs only on Restart
+### 2b. Owed — a downloaded update installs only on Restart (carried by `0.9.3-ignoro.1`)
 
 electron-updater's `autoInstallOnAppQuit` defaults to **true**, and with
 `autoDownload` on that made quitting replace the running app: owner-found on
@@ -87,10 +96,11 @@ name and `.desktop` entries are repointed). It is now `false` — the banner's
 Restart, or the Settings row, is the only install path — and the EN/IT copy that
 promised "installs when you quit" moved with it.
 
-**Nothing is released with this fix yet**, so every installed build still
-installs on quit: `.3` and `.4` users drift forward automatically, and only the
-build that carries the fix starts asking. Shipping it is the ordinary checklist
-with a fresh `v0.8.0-ignoro.5` tag (never a re-tag of a published one).
+**Still nothing published with this fix.** The `.5` run that should have
+carried it is an unpublished draft, so every installed build keeps installing on
+quit: `.3` and `.4` users drift forward automatically, and only a build that
+carries the fix starts asking. `0.9.3-ignoro.1` carries it; ship that one
+through the ordinary checklist (never a re-tag of a published tag).
 
 The consequence to expect once it ships: a user who never clicks Restart never
 updates. The staged download waits in `~/.cache/<name>-updater/pending`

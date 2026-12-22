@@ -373,3 +373,33 @@ Rulings that must now hold:
 `npm test` / `npm run typecheck` remain unrunnable here (`node_modules/` empty,
 shell Node 20 vs the required 26), so `tests/i18n.test.ts` and the rendered
 click-through (§6) are still outstanding.
+
+## After the upstream 0.9.3 merge (2026-12-22): open i18n work
+
+The 0.9.0–0.9.3 merge (`0.9.3-ignoro.1`) brought another wave of English-only
+UI. Keys were added to **both** dictionaries, appended at the end and in the
+same order, for what had to be translated to keep the build honest:
+`submitted.openLabelAria`, `art.statusUnavailable`, `art.openDemoAria`,
+`art.widenWindow`, `answered.answerLabel`, `settings.keyboard.scopeRightPanel`,
+`picker.noProviderFooter`, `pluginChrome.unavailable`,
+`settings.modelMenu.refresh`, `settings.modelMenu.refreshAria`.
+
+**Owed, in priority order:**
+
+1. **Files taken wholesale from upstream still carry English literals where a
+   key already exists** — `side-thread`, `plan-block`, `session-overlay`,
+   `chat`, `graph-view`. The mechanical pass is: map an `en.ts` value back to its
+   key, replace the literal with `t("key")`, and re-add `const t = useT()` to
+   each component that lost it. Verify with `npm test` — several suites pin
+   English strings, so a wrong key shows up as a red assertion, not a silent
+   change.
+2. **New upstream surfaces that are still English on purpose**, pending an owner
+   ruling on whether they ship at all: the Session Notes plugin (opt-in,
+   disabled), `query_sessions` (off by default) and the DeepSeek Search
+   provider. Plugin content and menus are out of scope per `AGENTS.md`.
+3. **Unchanged from before:** the Italian click-through (§6) is still the one
+   task that needs the owner in front of the app.
+
+`docs/i18n-todo.md` remains the conventions file: keys in both dictionaries,
+same order, appended at the end; `useT()` in components; never key behavior off
+English copy; `tests/i18n.test.ts` enforces the `{slot}` direction.

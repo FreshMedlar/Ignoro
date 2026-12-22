@@ -39,7 +39,7 @@ For supported Anthropic routes, Short/Long map to five minutes/one hour, with ca
 
 ## Spending
 
-The server uses Pi AI's catalog and public `calculateCost`; the browser receives derived estimates, not a separate rate table. Catalog updates can reprice history without mutating saved usage. Every figure the app SHOWS is in wallet credits: the inferred upstream cost is multiplied by `CREDITS_PER_USD` in [`components/usage-format.ts`](../components/usage-format.ts), which mirrors the proxy's own credit rate. Upstream USD is an internal step, never the displayed unit.
+The server owns the rates and pi supplies only the arithmetic. For every `ignoro:*` model the rate table is ours — `ignoroModelSeeds()` in [`src/server/ignoro-provider.ts`](../src/server/ignoro-provider.ts), mirrored from the proxy's upstream rates — and it is registered into pi's registry as that model's cost, so `calculateCost` multiplies our numbers. Owner ruling 2026-12-22: costs are estimated by us, never taken from pi's catalogue, because we run different models on different keys. A discovered model with no published rate stays unpriced rather than inheriting a pi price. The browser receives derived estimates, not a separate rate table. Catalog updates can reprice history without mutating saved usage. Every figure the app SHOWS is in wallet credits: the inferred upstream cost is multiplied by `CREDITS_PER_USD` in [`components/usage-format.ts`](../components/usage-format.ts), which mirrors the proxy's own credit rate. Upstream USD is an internal step, never the displayed unit.
 
 | Route | Meaning |
 | --- | --- |

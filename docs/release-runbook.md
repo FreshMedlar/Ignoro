@@ -8,12 +8,13 @@ something new.
 
 ## 0. Numbering
 
-`<upstream version>-ignoro.<n>` — e.g. `0.8.0-ignoro.4`. Upstream merges are
-closed (`AGENTS.md`), so the triple stays `0.8.0` and only the counter moves.
-Never reuse a number; never tag a bare upstream version. The suffix is a semver
-prerelease on purpose: compatibility reads the numeric triple
+`<upstream version>-ignoro.<n>` — e.g. `0.9.3-ignoro.1`. The triple names the
+last upstream release this fork descends from and moves only when a merge moves
+it (`0.8.0` → `0.9.3` on 2026-12-22); the counter is ours and restarts under a
+new triple. Never reuse a number; never tag a bare upstream version. The suffix
+is a semver prerelease on purpose: compatibility reads the numeric triple
 (`appVersionTriple`), while plugin manifests stay strictly `x.y.z`. Do not
-"fix" that by making `0.8.0-ignoro.4` mean less than `0.8.0`.
+"fix" that by making `0.9.3-ignoro.1` mean less than `0.9.3`.
 
 ## 1. Before touching the tree
 
@@ -41,13 +42,13 @@ prerelease on purpose: compatibility reads the numeric triple
 ## 2. Version and commit
 
 1. Set `version` in `package.json` to the release name itself —
-   `0.8.0-ignoro.4`, suffix included.
+   `0.9.3-ignoro.1`, suffix included.
 2. Commit as `release: prepare <version>`.
 3. Push `main`.
 
 ## 3. Tag
 
-Push an **annotated** tag `v<version>` (so `v0.8.0-ignoro.4`). CI hard-fails if
+Push an **annotated** tag `v<version>` (so `v0.9.3-ignoro.1`). CI hard-fails if
 the tag is not exactly `v` + `package.json` version. The tag triggers the
 **Desktop release** workflow; a branch push does not.
 

@@ -1,4 +1,11 @@
-# Antigravity (ACP) integration
+# Antigravity (ACP) integration — DORMANT, does not ship
+
+> **Not reachable in Ignoro.** This document describes the integration the
+> 0.9.3 merge brought in, kept for the day the owner reconsiders. In the app
+> `antigravityEnabled()` is pinned `false` and the `/api/antigravity` route is
+> deleted — there is no setting, menu entry or default that reaches it. See
+> `AGENTS.md` → *Antigravity stays dormant*. Nothing below should be read as a
+> user-facing capability.
 
 The native ACP integration keeps authentication, model calls, native agent history and the agent loop in the official CLI; it is not a generic Gemini API replacement. It is an explicit opt-in, off by default, under Settings → Providers → External CLI.
 

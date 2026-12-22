@@ -106,10 +106,38 @@ decision, asked at startup:
   number we must not print — `ignoroPricedModelIds()` seeds no SubQ entry, and
   `tests/model-catalog.test.ts` pins that projection. Seeding zeros would be
   honest only until the preview ends, and nothing here would notice.
+- **Costs are OURS to estimate, never pi's** (owner ruling 2026-12-22). We run
+  different models on different keys, so the rates behind every usage figure are
+  the ones we publish: `ignoroModelSeeds()` in `src/server/ignoro-provider.ts`
+  mirrors ignoro-billing's per-model upstream rates, they are registered into
+  pi's registry as each `ignoro:*` model's `cost`, and the proxy's `/v1/models`
+  keeps a discovered model honest. pi supplies arithmetic (`calculateCost`),
+  never a price. A pricing expectation in a test derives from
+  `ignoroModelSeeds()` through `seedCost()` in `tests/fork-fixtures.ts`; an
+  assertion quoting a pi catalogue rate is wrong twice — it is not our bill, and
+  pi reprices between releases.
 - Code: `src/core/model-policy.ts` (pure: parse, chain, overlay),
   `src/server/model-policy.ts` (fetch, cache, apply at the composition root),
   `src/server/ignoro-provider.ts` (live catalog). The gate is
   `STANDARD_USER_SETTINGS`; development builds keep the whole picker.
+
+# Antigravity stays dormant (owner decision, 2026-12-22)
+
+The 0.9.0–0.9.3 merge brought a Google Antigravity (ACP) integration. It does
+**not** ship:
+
+- `antigravityEnabled()` in `src/server/antigravity-config.ts` returns a pinned
+  `false`, with the rationale in the comment.
+- The `/api/antigravity` route is deleted, and Antigravity's own test files went
+  with it.
+- The `ANTIGRAVITY_PROVIDER` constant and the settings field survive, because
+  `chats.ts`, `chat-handler.ts`, `turn-runs.ts` and `compaction.ts` thread the
+  provider through shared branches. Removing the source wholesale was weighed
+  and rejected as riskier than leaving it unreachable.
+
+Dormant means unreachable, not merely off: do not add a default, a settings row,
+a menu entry or a route that can turn it on. `docs/antigravity-acp.md` keeps the
+integration described for the day the owner reconsiders.
 
 ## The original LearnHarness on this machine — not this project
 
@@ -131,23 +159,44 @@ Reading its data is out of scope for work here; if a diagnosis ever requires it,
 ask first. Its existence tells you nothing about what Ignoro does or where
 Ignoro stores data — that is documented under *Data locations* below.
 
-# No upstream merges (owner decision, 2026-12-11)
+# Upstream merges (sync reopened, owner decision 2026-12-22)
 
-**Do not merge from upstream.** The sync is closed. `upstream`
-(`amosblomqvist/learnharness`) and `~/Projects/learnharness` stay as read-only
-reference, for reading history; nothing is ever merged, cherry-picked, rebased
-or pulled from them. Our history already contains those merges — the last was
-`a37193d6` (23 commits, deliberately ahead of a tag) on top of the `0.8.0`
-tree. Leave that history alone; never rewrite it. If a task looks like it needs
-upstream code, say so and stop instead of merging.
+The sync is **open again**. It had been closed on 2026-12-11 ("no upstream
+merges"); the owner reopened it on 2026-12-22 to take the 0.9.0–0.9.3 line,
+which is the largest wave upstream has shipped since this fork started. So
+`upstream` (`amosblomqvist/learnharness`) and `~/Projects/learnharness` are
+reference **and merge sources** again.
 
-Three things outlive the sync, because they are about naming and generation,
+How a merge happens:
+
+- On a `merge/upstream-<version>` branch, never straight onto `main`. It lands
+  on `main` only when `npm run typecheck`, `npm run lint` and `npm test` are all
+  green on the merged tree.
+- **Every conflict is resolved against this file, not against upstream.** A file
+  taken wholesale from upstream is re-read for the Ignoro naming, the
+  server-steered model surface, the standard-mode gate, the UNPRICED-model rule,
+  the no-upstream-pointers rule (*What this app is*) and the plugin-API
+  generation rule below.
+- `git checkout --theirs` plus replaying our diff is never a shortcut: it
+  silently drops upstream logic. It cost md-blocks its fence-copy rewrite
+  exactly that way, and the merge that "passed" shipped the regression.
+- A red suite after a merge is a question, not a chore. Decide which side is
+  right — our behaviour or upstream's test — and record the reason in the
+  commit. 0.9.3 surfaced four of these: chat-record model pins (standard mode
+  ignores them), the removed upstream credit/advisory links, and a genuine
+  regression of ours (a disabled plugin had lost its host settings page).
+- **History we already have stays.** The older merges — the last was `a37193d6`
+  (23 commits, deliberately ahead of a tag) — remain as they are. Never rewrite,
+  rebase or squash them.
+
+Three things outlive any merge, because they are about naming and generation,
 not about merging:
 
 - **Release tags stay `<upstream version>-ignoro.<n>`** — e.g.
-  `v0.8.0-ignoro.3`. The triple names the last upstream release this fork
-  descends from (`0.8.0`) and does not move while merges are closed; the
-  counter is ours. Never reuse a number, never tag a bare upstream version.
+  `v0.9.3-ignoro.1`. The triple names the last upstream release this fork
+  descends from and moves only when a merge moves it (`0.8.0` → `0.9.3` did);
+  the counter is ours and resets under a new triple. Never reuse a number,
+  never tag a bare upstream version.
 - **`npm run debrand`** re-applies the Ignoro naming over the tracked tree and
   is idempotent — run it after touching names. Read
   `scripts/rebrand/README.md` for the three replacement rules, the identifiers
@@ -287,7 +336,7 @@ without it.
 
 # Release versions and builds
 
-Our version is `<upstream version>-ignoro.<n>` (`0.8.0-ignoro.1`), a semver
+Our version is `<upstream version>-ignoro.<n>` (`0.9.3-ignoro.1`), a semver
 prerelease on purpose: the suffix says which upstream release the build carries.
 That has one consequence that must be preserved everywhere — **compatibility
 reads the numeric triple, plugin manifests do not get the suffix**:
@@ -303,7 +352,7 @@ reads the numeric triple, plugin manifests do not get the suffix**:
 - `scripts/build-plugin-authoring.mjs` stamps the TRIPLE into example
   manifests' `minAppVersion` and keeps the full version only in `bundle.json`.
 - Semver would rank a prerelease below its release, so do not "fix" any of this
-  by making `0.8.0-ignoro.1` mean less than `0.8.0`.
+  by making `0.9.3-ignoro.1` mean less than `0.9.3`.
 
 Build steps report failure only if you let them: `npm run build | tail -3` exits
 with `tail`'s status, so a failed build looks successful and the previous
@@ -322,9 +371,9 @@ command of a release.
 When making a desktop release, the human must personally do these steps; the agent should remind them:
 
 1. Set `version` in `package.json` to the release name itself —
-   `<upstream version>-ignoro.<n>`, e.g. `0.8.0-ignoro.1` — commit as
+   `<upstream version>-ignoro.<n>`, e.g. `0.9.3-ignoro.1` — commit as
    `release: prepare <version>`, push `main`.
-2. Push an annotated tag `v<version>` (so `v0.8.0-ignoro.1`) — CI hard-fails if
+2. Push an annotated tag `v<version>` (so `v0.9.3-ignoro.1`) — CI hard-fails if
    the tag ≠ `v` + package.json version. The tag triggers the "Desktop release"
    workflow. An `-ignoro.n` version is a semver prerelease, which is why
    `electron/main.cjs` sets `allowPrerelease = true` (electron-updater would
