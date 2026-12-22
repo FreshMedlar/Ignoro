@@ -40,6 +40,18 @@ const { POST: dismissRoute } = await import("../app/api/chats/[id]/dismiss/route
 const { applyParkedDismissal, parkDismissal } = await import("../src/server/dismissal-park.ts");
 after(() => fs.rmSync(scratch, { recursive: true, force: true }));
 
+/** Pin a model for this turn. Standard mode runs the settings record's STRONG
+ *  SLOT and ignores the chat's stored pin (owner 2026-12-10), so a chat-record
+ *  pin alone leaves the turn with no model and it refuses 503
+ *  models_not_configured. Every model change in this suite therefore has to
+ *  reach both places: the record keeps the chat's history honest, the slot is
+ *  what actually runs. */
+function pinModel(chatId: string, model: { provider: string; id: string }) {
+	chatStore.saveSettings(chatId, { model });
+	const current = readSettings();
+	writeSettings({ ...(current ?? {}), models: { ...current?.models, strong: { model, reasoning: "medium" } } });
+}
+
 const args = { type: "check", nodeId: "continuity", question: "Which is continuous?", options: [{ label: "A", value: "a" }, { label: "B", value: "b" }], correctAnswer: "b", explanation: "SECRET-KEY" };
 const at = "2026-11-05T00:00:00Z";
 function fixture() {
@@ -54,7 +66,7 @@ function fixture() {
 	} };
 	const service = createSideChatService({ chatStore, engineFor: async () => engine, instructions: () => "Toolless clarification helper" });
 	const chat = chatStore.createChat("Append-only side conversation");
-	chatStore.saveSettings(chat.id, { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } });
+	pinModel(chat.id, { provider: "openrouter", id: "z-ai/glm-5.3-flash" });
 	const explanation: LhMessage = { ...fauxAssistantMessage("Explanation about continuity."), id: "explanation" };
 	const question: LhMessage = { ...fauxAssistantMessage([fauxToolCall("quiz", args, { id: "check" })], { stopReason: "toolUse" }), id: "question" };
 	chatStore.saveMessages(chat.id, [newUserMessage("Teach me"), explanation, question]);
@@ -110,7 +122,7 @@ describe("reasoning option × side-request composition", () => {
 			const requestModel = piModels().getModel(spec.provider, spec.id)!;
 			assert.ok(requestModel);
 			if (identity !== "openrouter") assert.equal(requestModel.api, "openai-responses");
-			chatStore.saveSettings(f.chatId, { model: spec });
+			pinModel(f.chatId, spec);
 			const window = catalogContextLimits().get(`${spec.provider}:${spec.id}`)!;
 			const budget = window - Math.min(16_384, requestModel.maxTokens);
 			const floor = Math.floor(Math.min(requestModel.maxTokens, budget / 2));
@@ -217,7 +229,7 @@ describe("reasoning option × side-request composition", () => {
 				const failure = stopped.messages.at(-1)!; assert.equal(failure.role, "assistant");
 				if (failure.role === "assistant") assert.equal(failure.errorMessage, SIDE_CONTEXT_BUDGET_ERROR);
 				const larger = piModels().getModels("openai").filter((model) => model.contextWindow > window * 1.5).sort((a, b) => b.contextWindow - a.contextWindow)[0]!;
-				assert.ok(larger); chatStore.saveSettings(f.chatId, { model: { provider: "openai", id: larger.id } });
+				assert.ok(larger); pinModel(f.chatId, { provider: "openai", id: larger.id });
 				const retried = await mainInput(f.chatId, { type: "retry" }, f.service);
 				assert.equal(retried.contexts.length, 1); assertRawWire(retried.contexts[0]!);
 				assert.equal(reads, internal ? 1 : 0, "Retry never replays completed tools");
@@ -571,7 +583,7 @@ describe("append-only main-request delivery", () => {
 		const rawCount = sideConversationEntries(stopped).length;
 		const larger = [...catalogContextLimits()].filter(([key]) => key.startsWith("openrouter:")).sort((a, b) => b[1] - a[1])[0]!;
 		assert.ok(larger[1] > (catalogContextLimits().get("openrouter:z-ai/glm-5.3-flash") ?? 150_000) * 1.5);
-		chatStore.saveSettings(f.chatId, { model: { provider: "openrouter", id: larger[0].slice("openrouter:".length) } });
+		pinModel(f.chatId, { provider: "openrouter", id: larger[0].slice("openrouter:".length) });
 		const retried = await mainInput(f.chatId, { type: "retry" }, f.service);
 		assert.equal(retried.contexts.length, 1); assert.equal(reads, 1, "completed tool is not replayed");
 		const saved = chatStore.getChat(f.chatId)!;
@@ -584,7 +596,7 @@ describe("append-only main-request delivery", () => {
 		const f = fixture();
 		const selected = [...catalogContextLimits()].filter(([key, window]) => key.startsWith("openrouter:") && window >= 128_000)
 			.sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]))[0]!;
-		chatStore.saveSettings(f.chatId, { model: { provider: "openrouter", id: selected[0].slice("openrouter:".length) } });
+		pinModel(f.chatId, { provider: "openrouter", id: selected[0].slice("openrouter:".length) });
 		const brief: SideChatThread = { id: "side_brief", anchor: f.anchor, open: true, createdAt: at, messages: [
 			{ id: "brief_q", role: "user", text: "ALREADY SHARED QUESTION", at }, { id: "brief_a", role: "assistant", text: "ALREADY SHARED REPLY", at },
 		] };
@@ -643,7 +655,7 @@ describe("append-only main-request delivery", () => {
 		if (phase === "internal") assert.match(JSON.stringify(contexts[0]), /ALREADY SHARED REPLY/);
 		const larger = [...catalogContextLimits()].filter(([key]) => key.startsWith("openrouter:")).sort((a, b) => b[1] - a[1])[0]!;
 		assert.ok(larger[1] > selected[1] * 1.5);
-		chatStore.saveSettings(f.chatId, { model: { provider: "openrouter", id: larger[0].slice("openrouter:".length) } });
+		pinModel(f.chatId, { provider: "openrouter", id: larger[0].slice("openrouter:".length) });
 		const retried = await mainInput(f.chatId, { type: "retry" }, f.service);
 		assert.equal(retried.contexts.length, 1); assert.equal(reads, phase === "first" ? 0 : 1, "no completed tool replay");
 		const saved = chatStore.getChat(f.chatId)!;
@@ -679,7 +691,7 @@ describe("append-only main-request delivery", () => {
 		const env: Record<string, string | undefined> = process.env;
 		const originalNodeEnv = env.NODE_ENV;
 		try {
-			chatStore.saveSettings(f.chatId, { model: { provider: providerId, id: entry.id } });
+			pinModel(f.chatId, { provider: providerId, id: entry.id });
 			const base = chatStore.getChat(f.chatId)!.messages;
 			const oldLesson = { ...newUserMessage(`OLD LESSON HISTORY ${"O".repeat(160_000)}`), id: "old_lesson" };
 			chatStore.saveMessages(f.chatId, [oldLesson, ...base.slice(1)]);
