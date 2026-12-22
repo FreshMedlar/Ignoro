@@ -100,7 +100,12 @@ decision, asked at startup:
 - SubQ (Savant 1.4) is served BY THE PROXY, never by this app: there is no
   `subq` provider here, users hold no SubQ key, and the proxy rates it at zero
   credits while its preview lasts. A model the proxy lists but cannot serve
-  (missing upstream key) fails at the proxy, not in this client.
+  (missing upstream key) fails at the proxy, not in this client. It is
+  **UNPRICED** in this app, never "0 credits" (owner ruling 2026-12-15):
+  `GET /v1/models` carries limits, not prices, so a zero we were not told is a
+  number we must not print — `ignoroPricedModelIds()` seeds no SubQ entry, and
+  `tests/model-catalog.test.ts` pins that projection. Seeding zeros would be
+  honest only until the preview ends, and nothing here would notice.
 - Code: `src/core/model-policy.ts` (pure: parse, chain, overlay),
   `src/server/model-policy.ts` (fetch, cache, apply at the composition root),
   `src/server/ignoro-provider.ts` (live catalog). The gate is

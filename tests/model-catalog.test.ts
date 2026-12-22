@@ -150,6 +150,18 @@ describe("the model catalog projection", () => {
 		assert.equal(dto.contextWindow, raw.contextWindow);
 	});
 
+	it("a discovered ignoro model with no seed rate is UNPRICED, never a $0.00 claim (SubQ preview)", () => {
+		// SubQ (Savant 1.4) is served by the proxy and rated at zero credits
+		// while its preview lasts. This client is never told that rate — the
+		// catalog carries limits, not prices — so the honest projection is
+		// `cost: null` (owner ruling 2026-12-15: leave it unpriced). Seeding
+		// zeros here would silently become a lie the day the preview ends.
+		const discovered = { ...glmModel(), provider: "ignoro", id: "subq-savant-1.4", name: "Savant 1.4" } as ReturnType<typeof glmModel>;
+		const dto = toModelDto(discovered);
+		assert.equal(dto.id, "subq-savant-1.4");
+		assert.equal(dto.cost, null, "an unseeded ignoro model is unpriced");
+	});
+
 	it("ships GPT-6.3 Astra in both openai-codex and openai bundled catalogs (pi-ai 1.10.0)", () => {
 		for (const provider of ["openai-codex", "openai"] as const) {
 			const astra = piModels().getModel(provider, "gpt-6.3-astra");
