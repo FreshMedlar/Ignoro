@@ -279,13 +279,21 @@ export function SettingsDialogBody({
 	const enabledPlugins = snapshot.plugins.filter(plugin => plugin.info.enabled && (plugin.info.origin === "core" || snapshot.communityEnabled));
 	const visiblePlugins = restricted ? enabledPlugins.filter(plugin => plugin.info.origin === "core") : enabledPlugins;
 	const activePluginId = active.startsWith("plugin:") ? active.slice("plugin:".length) : null;
-	const activePlugin = visiblePlugins.find(plugin => plugin.info.id === activePluginId);
-	const matchingPlugin = activePluginId !== null ? snapshot.plugins.find(plugin => plugin.info.id === activePluginId) : undefined;
-	const blockedCommunityPlugin = restricted && matchingPlugin !== undefined && matchingPlugin.info.origin !== "core";
+	// Page resolution reads the INSTALLED plugin, enabled or not: a disabled
+	// plugin keeps its host settings page and only loses its navigation entry
+	// (upstream's rule — the Installed list's gear opens a disabled plugin's
+	// page). Visibility is what the gates trim: standard mode blocks every
+	// non-Core plugin, and a development build blocks a community plugin only
+	// while the community surface is off.
+	const installedPlugin = activePluginId !== null ? snapshot.plugins.find(plugin => plugin.info.id === activePluginId) : undefined;
+	const blockedPlugin = installedPlugin !== undefined && (restricted
+		? installedPlugin.info.origin !== "core"
+		: installedPlugin.info.origin === "community" && !snapshot.communityEnabled);
+	const activePlugin = blockedPlugin ? undefined : installedPlugin;
 	// Keep a deep link pending while discovery loads. Once discovery settles,
-	// disabled/uninstalled/hidden destinations return to management, never stale DOM.
-	const missingPlugin = activePluginId !== null && !activePlugin && (!snapshot.loading || blockedCommunityPlugin);
-	const management = restricted || matchingPlugin?.info.origin === "core" ? "core-plugins" : "plugins";
+	// blocked/uninstalled destinations return to management, never stale DOM.
+	const missingPlugin = activePluginId !== null && (blockedPlugin || (!activePlugin && !snapshot.loading));
+	const management = restricted || installedPlugin?.info.origin === "core" ? "core-plugins" : "plugins";
 	useEffect(() => {
 		if (missingPlugin) setActive(management);
 	}, [missingPlugin, management]);

@@ -162,7 +162,7 @@ it("dedicated plugin settings pages cover schema/custom/empty/loading/error, dee
 	};
 	const page = () => document.querySelector('[data-testid="settings-content"]');
 	try {
-		await act(async () => { root.render(shell(<SettingsDialogBody initialSection="plugin:schema" onClose={() => {}} />)); });
+		await act(async () => { root.render(shell(<SettingsDialogBody restricted={false} initialSection="plugin:schema" onClose={() => {}} />)); });
 		assert.ok(page()?.textContent?.includes("Feature enabled"), "deep link renders while core settings are pending");
 		const updateBlock = () => page()?.querySelector('[data-testid="plugin-update-settings"]');
 		assert.equal(updateBlock()?.textContent, "Version 1.0.0", "Core only gets the installed version");
@@ -235,7 +235,6 @@ it("dedicated plugin settings pages cover schema/custom/empty/loading/error, dee
 		const listHeader = `${dialog} [data-testid="community-plugin-list-header"]`;
 		const detailHeader = `${dialog} [data-testid="community-plugin-detail-header"]`;
 		const detailScroll = `${dialog} [data-testid="community-plugin-detail-scroll"]`;
-		const credit = `${dialog} [data-testid="community-plugin-credit"]`;
 		await t.test("Browse keeps the compact header layout without cycling its controls on Tab", async () => {
 			const header = document.querySelector(listHeader)!;
 			const input = document.querySelector<HTMLInputElement>(search)!;
@@ -259,7 +258,10 @@ it("dedicated plugin settings pages cover schema/custom/empty/loading/error, dee
 			assert.equal(document.activeElement, document.querySelector(popular));
 			input.focus();
 		});
-		assert.ok(document.querySelector(credit)?.classList.contains("mt-auto"));
+		// Fork policy (AGENTS.md → no upstream pointers): the upstream credit line,
+		// its security-advisory form and its listing-report link are gone from the
+		// browser, so nothing here may point a user back at the upstream project.
+		assert.equal(document.querySelector(`${dialog} [data-testid="community-plugin-credit"]`), null);
 		const byDownload = ["Popular", "Synthetic", "One download", "ZZ Backend", "ZZ Backend", "Alpha unknown", "ZZZ Managed"];
 		assert.equal(sortTrigger().firstElementChild?.textContent, "Most downloaded");
 		assert.deepEqual(cardOrder(), byDownload);
@@ -371,7 +373,10 @@ it("dedicated plugin settings pages cover schema/custom/empty/loading/error, dee
 		assert.equal(document.querySelector(`${detailHeader} h3`)?.textContent, "Synthetic");
 		assert.ok(document.querySelector(`${detailHeader} h3`)?.classList.contains("text-2xl"), "title matches Settings");
 		assert.equal(document.querySelector(`${detailScroll} [aria-label="Close Browse"]`), null, "close is outside the scrollable details");
-		assert.ok([...document.querySelectorAll(`${detailScroll} a`)].some(a => a.textContent === "Report security issue"));
+		assert.ok([...document.querySelectorAll(`${detailScroll} a`)].some(a => a.textContent === "Plugin bugs"), "per-plugin links stay: they point at the plugin author");
+		for (const gone of ["Report security issue", "Listing problem"]) {
+			assert.equal([...document.querySelectorAll(`${detailScroll} a`)].some(a => a.textContent === gone), false, `${gone} pointed at the upstream project and is gone`);
+		}
 		assert.ok(document.querySelector(detail)?.textContent?.includes("v1.0.0"));
 		assert.ok(document.querySelector(`${detail} time[datetime="2026-10-01T00:00:00Z"]`));
 		assert.equal(document.querySelector(card)?.getAttribute("aria-current"), "true");
@@ -466,7 +471,7 @@ it("dedicated plugin settings pages cover schema/custom/empty/loading/error, dee
 		assert.deepEqual(updatePosts, [{ sha256: pin.sha256 }, { sha256: pin.sha256 }]);
 		assert.match(updateBlock()!.textContent!, /Ready\. Restart to finish\./);
 		assert.equal(document.querySelector(manualUpdate)?.hasAttribute("disabled"), true);
-		assert.match(updateBlock()!.textContent!, /Turning this on checks for updates at startup and at most daily\. Verified updates finish the next time LearnHarness starts\./);
+		assert.match(updateBlock()!.textContent!, /Turning this on checks for updates at startup and at most daily\. Verified updates finish the next time Ignoro starts\./);
 		await click(preference);
 		assert.deepEqual(preferenceWrites, [{ automaticUpdates: true }, { automaticUpdates: false }]);
 		assert.equal(document.querySelector(preference)?.getAttribute("aria-checked"), "false");
@@ -509,10 +514,10 @@ it("dedicated plugin settings pages cover schema/custom/empty/loading/error, dee
 		assert.equal(customCleanups, 2);
 		assert.ok(page()?.querySelector('[data-testid="section-plugins"]'), "uninstall active plugin returns to management");
 		assert.equal(document.querySelector('[data-testid="settings-nav-plugin:custom"]'), null);
-		await act(async () => { root.render(shell(<SettingsDialogBody initialSection="plugin:not-installed" onClose={() => {}} />)); });
+		await act(async () => { root.render(shell(<SettingsDialogBody restricted={false} initialSection="plugin:not-installed" onClose={() => {}} />)); });
 		assert.ok(page()?.querySelector('[data-testid="section-plugins"]'), "missing deep link falls back to management");
 
-		await act(async () => { root.render(shell(<SettingsDialogBody initialSection="plugin:schema" onClose={() => {}} />)); });
+		await act(async () => { root.render(shell(<SettingsDialogBody restricted={false} initialSection="plugin:schema" onClose={() => {}} />)); });
 		await act(async () => { owner.manager.reconcile([info("schema", false), info("backend")]); });
 		assert.ok(page()?.querySelector('[data-testid="section-plugin-schema"]'), "the disabled Core page still shows host version");
 		assert.equal(updateBlock()?.textContent, "Version 1.0.0");
