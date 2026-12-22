@@ -159,8 +159,11 @@ function loadDiscovery(): readonly IgnoroModelSeed[] | undefined {
 	return discovered;
 }
 
-/** The models the provider registers: the discovered catalog, else the seeds. */
-function ignoroModelSeeds(): readonly IgnoroModelSeed[] {
+/** The models the provider registers: the discovered catalog, else the seeds.
+ *  These carry OUR published upstream rates (USD per 1M tokens) — the single
+ *  source the usage display and its tests read, never pi's catalogue, whose
+ *  own prices drift between releases and are not what our proxy bills. */
+export function ignoroModelSeeds(): readonly IgnoroModelSeed[] {
 	return loadDiscovery() ?? IGNORO_MODELS;
 }
 

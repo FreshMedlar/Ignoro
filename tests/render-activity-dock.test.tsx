@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { ActivitySection, formatElapsed, toBlobs, type ActivityFeed, type FeedExtraction } from "../components/activity-dock.tsx";
 import { formatCredits, formatTokens } from "../components/usage-format.ts";
 import { jobCost } from "../src/server/pricing.ts";
+import { ignoroModelSeeds, syncIgnoroProvider } from "../src/server/ignoro-provider.ts";
 
 // The section's pure layer: folds, formatting, and blob order — then the SSR
 // render (blobs, "—" doctrine, the abort affordance, the always-present
@@ -87,10 +88,17 @@ describe("activity dock pure layer", () => {
 		assert.ok(blobs.every((b) => b.chatId === "src_a"), "abort identity stays source-scoped");
 	});
 
-	it("uses the server's Pi price projection; absent pricing is null, never zero", () => {
+	it("uses the server's price projection at OUR published rates; absent pricing is null, never zero", () => {
+		// Our relay seed carries the rates our proxy actually bills, so this
+		// assertion does not move when pi re-prices a catalogue model.
+		const seed = ignoroModelSeeds().find((m) => m.id === "deepseek-v4-1-flash-1017")!;
+		const model = `ignoro:${seed.id}`;
+		const previous = process.env.IGNORO_API_KEY;
+		process.env.IGNORO_API_KEY = "test-key";
+		syncIgnoroProvider();
 		const priced = job({
 			usage: {
-				model: "openrouter:z-ai/glm-5.3-flash",
+				model,
 				inputTokens: 10_000,
 				outputTokens: 1000,
 				cacheReadTokens: 5000,
@@ -100,12 +108,16 @@ describe("activity dock pure layer", () => {
 			},
 		});
 		const blob = toBlobs({ jobs: [priced], extractions: [] })[0]!;
-		// Pi-normalized fresh input is priced directly, never reduced by reads.
-		assert.equal(blob.cost, 0.00215);
+		// Fresh input is priced directly, never reduced by cache reads.
+		const expected = (10_000 * seed.cost.input + 1_000 * seed.cost.output + 5_000 * seed.cost.cacheRead) / 1_000_000;
+		assert.ok(blob.cost !== null && Math.abs(blob.cost - expected) < 1e-9, `cost ${blob.cost} == ${expected}`);
 		const missingProjection = toBlobs({ jobs: [{ ...priced, costUsd: undefined }], extractions: [] })[0]!;
 		assert.equal(missingProjection.cost, null, "the browser must not invent a fallback price");
 		const absent = toBlobs({ jobs: [job()], extractions: [] })[0]!;
 		assert.equal(absent.cost, null);
+		if (previous === undefined) delete process.env.IGNORO_API_KEY;
+		else process.env.IGNORO_API_KEY = previous;
+		syncIgnoroProvider();
 	});
 
 	it("a key-refused job reads as info — 'needs a provider key' (zero-keys wave, 66dbea9)", () => {
@@ -259,9 +271,13 @@ describe("activity section render", () => {
 	});
 
 
-	it("shows total running cost when jobs are priced", () => {
+	it("shows total running cost when jobs are priced, in OUR credits", () => {
+		const seed = ignoroModelSeeds().find((m) => m.id === "deepseek-v4-1-flash-1017")!;
+		const previous = process.env.IGNORO_API_KEY;
+		process.env.IGNORO_API_KEY = "test-key";
+		syncIgnoroProvider();
 		const usage = {
-			model: "openrouter:z-ai/glm-5.3-flash",
+			model: `ignoro:${seed.id}`,
 			inputTokens: 10_000,
 			outputTokens: 1000,
 			cacheReadTokens: 0,
@@ -280,9 +296,12 @@ describe("activity section render", () => {
 				}}
 			/>,
 		);
-		// two identical priced jobs → 2 × $0.002 = $0.004 upstream → 760
-		// wallet credits (pi prices, glm-5.3-flash drifted in pi-ai 0.87.1)
-		assert.match(html, /activity-total-cost[^>]*>760 credits</);
+		// two identical jobs at our per-1M rates, folded into wallet credits
+		const perJob = (10_000 * seed.cost.input + 1_000 * seed.cost.output) / 1_000_000;
+		assert.match(html, new RegExp(`activity-total-cost[^>]*>${formatCredits(perJob * 2)}<`));
+		if (previous === undefined) delete process.env.IGNORO_API_KEY;
+		else process.env.IGNORO_API_KEY = previous;
+		syncIgnoroProvider();
 	});
 
 	it("expanded card: END stays on the face row, the title isn't repeated (#450)", async () => {

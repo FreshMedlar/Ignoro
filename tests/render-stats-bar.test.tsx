@@ -5,7 +5,8 @@ import { StatsBar, formatContextMeasurement } from "../components/stats-bar.tsx"
 import { sessionCost } from "../src/server/pricing.ts";
 import { ModelControl, catalogLimits } from "../components/model-picker.tsx";
 import type { ModelCatalogEntry, ModelCatalogResponse } from "../src/core/contracts.ts";
-import { prettyModel } from "../components/usage-format.ts";
+import { formatCredits, prettyModel } from "../components/usage-format.ts";
+import { ignoroModelSeeds, syncIgnoroProvider } from "../src/server/ignoro-provider.ts";
 import type { ChatSettings, TurnUsage } from "../src/core/contracts.ts";
 
 // The stats bar: folds only (no cost math in the component), the "—"
@@ -50,22 +51,36 @@ describe("stats bar", () => {
 		assert.match(html, /▾/);
 	});
 
-	it("folds context + cost from the turns log (core/prices, no local math)", () => {
-		const html = renderToStaticMarkup(
-			<StatsBar turns={[turn(), turn()]} contextTokens={11_000} pricing={sessionCost({ turns: [turn(), turn()] })} />,
-		);
+	it("folds context + cost from the turns log, priced by OUR published rates (not pi's)", () => {
+		// Our relay seed is the priced model: its rates come from
+		// src/server/ignoro-provider.ts (a mirror of ignoro-billing), so this
+		// assertion cannot drift when pi re-prices a catalogue model.
+		const seed = ignoroModelSeeds().find((m) => m.id === "deepseek-v4-1-flash-1017")!;
+		const model = `ignoro:${seed.id}`;
+		const previous = process.env.IGNORO_API_KEY;
+		process.env.IGNORO_API_KEY = "test-key";
+		syncIgnoroProvider();
+		try {
+			const turns = [turn({ model }), turn({ id: "t2", messageId: "m2", model })];
+			const html = renderToStaticMarkup(
+				<StatsBar turns={turns} contextTokens={11_000} pricing={sessionCost({ turns })} />,
+			);
 		// last turn's last call: 10k in + 1k out = 11k. The LIMIT is the
 		// live catalog's — and the bar doesn't hold the index yet (the
 		// catalog join lands with the UI chunk), so the meter renders
 		// USAGE-ONLY (owner amendment: never a fallback window).
 		assert.match(html, /data-testid="stats-context">11k</);
-		// pi catalog price 0.15/0.5 per 1M (drifted in pi-ai 0.87.1):
-		// each turn 10k×0.15 + 1k×0.5 = $0.002 → two = $0.0040
-		// $0.004 upstream × 190,000 credits per upstream USD = 760 credits
-		assert.match(html, /data-testid="stats-cost">760 credits</);
-		// the turn log still folds the ACTUAL models billed; the retired
-		// model pill renders nothing at all
-		assert.ok(!html.includes('data-testid="stats-model"'));
+			// 10k in + 1k out per turn, twice, at our own per-1M rates.
+			const perTurn = (10_000 * seed.cost.input + 1_000 * seed.cost.output) / 1_000_000;
+			assert.match(html, new RegExp(`data-testid="stats-cost">${formatCredits(perTurn * 2)}<`));
+			// the turn log still folds the ACTUAL models billed; the retired
+			// model pill renders nothing at all
+			assert.ok(!html.includes('data-testid="stats-model"'));
+		} finally {
+			if (previous === undefined) delete process.env.IGNORO_API_KEY;
+			else process.env.IGNORO_API_KEY = previous;
+			syncIgnoroProvider();
+		}
 	});
 
 	it("shows — for cost when every turn is unpriceable, never a fake $0", () => {
