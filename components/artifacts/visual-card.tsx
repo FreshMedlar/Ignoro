@@ -7,7 +7,7 @@ import { InvertDiscIcon } from "@/components/artifacts/invert-disc";
 import { Toggle } from "@/components/settings/controls";
 import { useSessionMermaid } from "@/components/session-overlay";
 import { downloadFile } from "@/components/artifacts/download";
-import { DispatchCard } from "@/components/artifacts/dispatch-card";
+import { DispatchCard, showsToolDispatch } from "@/components/artifacts/dispatch-card";
 import { SvgImage } from "@/components/artifacts/svg-image";
 import { embedLearnerImage, type ArtifactPartProps, type VisualResult } from "@/src/core";
 import { useT } from "@/components/i18n";
@@ -38,7 +38,7 @@ export function svgNaturalWidth(svg: string): number | null {
 }
 
 export function VisualCard({ part }: ArtifactPartProps) {
-	if (part.state !== "output-available") return null;
+	if (!showsToolDispatch(part)) return null;
 	return <DispatchCard toolCallId={part.toolCallId} kind="visual" />;
 }
 
@@ -97,7 +97,7 @@ export function VisualOutputCard({
 			</div>
 		);
 	}
-	if (result.image && !snapshot.image) return <div className="my-4 text-sm text-muted-foreground" role="status">{snapshot.failed ? t("art.imageLoadFailed") : t("art.loadingImage")}</div>;
+	if (result.image && !snapshot.image) return <div className="text-sm text-muted-foreground" role="status">{snapshot.failed ? t("art.imageLoadFailed") : t("art.loadingImage")}</div>;
 	return (
 		/* NO CARD CHROME (owner round, 2026-10-07): the figure is document
 		   material — no border, no padding box. Image first, then the CAPTION
@@ -107,8 +107,8 @@ export function VisualOutputCard({
 		<div
 			className={
 				!invertible || natural !== null
-					? "my-4 mx-auto w-fit max-w-full"
-					: "my-4 w-full"
+					? "mx-auto w-fit max-w-full"
+					: "w-full"
 			}
 			data-testid="visual-card"
 		>

@@ -5,7 +5,7 @@ import { DEFAULT_LOCALE, translate, type ChatGPTStatus, type Locale, type Messag
 import { useLocale, useT } from "@/components/i18n";
 import { ConnectionDialog, ConnectionFooter, ConnectionRow } from "./connection-controls";
 import { Button } from "@/components/ui/button";
-import { Toggle } from "./controls";
+import { ThinSelect, Toggle } from "./controls";
 import { useChatGPTBridge } from "./subscription-client";
 import type { CloseOutcome } from "@/components/interaction-layers";
 
@@ -281,11 +281,9 @@ const bridge = useChatGPTBridge();
 			</div> : <>
 				{dialog.kind === "connect" ? <>
 					{status.accounts.length > 0 && <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
-						<select aria-label={t("settings.chatgpt.savedAccountAria")} value={registration} onChange={(event) => setRegistration(event.target.value)} disabled={busy || status.pending} className="min-w-0 rounded-sm border border-border bg-background px-2 py-1.5 text-foreground">
-							<option value="">{t("settings.chatgpt.addAccountOption")}</option>
-							{status.accounts.map((a) => <option key={a.id} value={a.id}>{a.email || t("settings.chatgpt.accountFallback")}</option>)}
-							</select>
-							{registration && <Button variant="ghost" size="xs" disabled={busy} onClick={() => context.manage(registration)}>{t("settings.chatgpt.manage")}</Button>}
+						<ThinSelect ariaLabel={t("settings.chatgpt.savedAccountAria")} value={registration} onChange={setRegistration} disabled={busy || status.pending}
+							options={[{ value: "", label: t("settings.chatgpt.addAccountOption") }, ...status.accounts.map(a => ({ value: a.id, label: a.email || t("settings.chatgpt.accountFallback") }))]} />
+						{registration && <Button variant="ghost" size="xs" disabled={busy} onClick={() => context.manage(registration)}>{t("settings.chatgpt.manage")}</Button>}
 					</div>}
 					<p className="mt-3 text-xs leading-relaxed text-muted-foreground" data-testid="chatgpt-privacy-notice">{chatGPTNotice(web, locale)}</p>
 				</> : null}
@@ -305,9 +303,8 @@ const bridge = useChatGPTBridge();
 				{context.error && <p role="alert" className="mt-3 text-xs text-error">{context.error}</p>}
 				{dialog.kind === "manage" && managed && <div className="mt-4 flex flex-wrap items-center justify-between gap-3" data-testid="chatgpt-account-strip">
 					<div data-testid="chatgpt-managed-identity" className="flex min-w-0 items-center gap-2 text-xs text-foreground">
-						{status.accounts.length > 1 && managedPresent && !busy ? <select aria-label={t("settings.chatgpt.manageAccountAria")} value={managed.id} onChange={(event) => context.manage(event.target.value)} className="min-w-0 rounded-sm border border-border bg-background px-2 py-1.5">
-						{status.accounts.map((a) => <option key={a.id} value={a.id}>{a.email || t("settings.chatgpt.accountFallback")}</option>)}
-						</select> : <span className="break-all">{managed.email || t("settings.chatgpt.accountFallback")}</span>}
+						{status.accounts.length > 1 && managedPresent && !busy ? <ThinSelect ariaLabel={t("settings.chatgpt.manageAccountAria")} value={managed.id} onChange={context.manage}
+							options={status.accounts.map(a => ({ value: a.id, label: a.email || t("settings.chatgpt.accountFallback") }))} /> : <span className="break-all">{managed.email || t("settings.chatgpt.accountFallback")}</span>}
 					</div>
 					<Button variant="ghost" size="sm" data-testid="chatgpt-add-accounts" className="cursor-pointer text-muted-foreground disabled:cursor-not-allowed" onClick={() => openConnect()} disabled={busy || status.pending || !status.available}>{t("settings.chatgpt.addAccounts")}</Button>
 				</div>}
@@ -346,9 +343,8 @@ const ui = useContext(Context);
 	const accounts = ui.status.accounts.filter((a) => a.connected);
 	return <div className="flex flex-col gap-2" data-testid="chatgpt-connection">
 		<ConnectionRow label="ChatGPT" labelClassName={labelClassName} actionTestid={active ? undefined : "chatgpt-login"} action={active ? t("settings.chatgpt.manage") : t("settings.chatgpt.connect")} actionVariant={active ? "ghost" : "outline"} disabled={!ui.status.available || ui.busy || ui.status.pending} onAction={() => active ? ui.manage(active.id) : ui.connect()}>
-			{active && <select aria-label={t("settings.chatgpt.accountFallback")} value={active.id} disabled={ui.busy || ui.status.pending} onChange={(event) => ui.select(event.target.value)} className="min-w-0 rounded-sm border border-border bg-background px-2 py-1 text-xs text-foreground">
-				{accounts.map((a) => <option key={a.id} value={a.id}>{a.email || t("settings.chatgpt.accountFallback")}</option>)}
-				</select>}
+			{active && <ThinSelect ariaLabel={t("settings.chatgpt.accountFallback")} value={active.id} disabled={ui.busy || ui.status.pending} onChange={ui.select}
+				options={accounts.map(a => ({ value: a.id, label: a.email || t("settings.chatgpt.accountFallback") }))} />}
 		</ConnectionRow>
 		{ui.inlineError && <p role="alert" className="text-xs text-error">{ui.inlineError}</p>}
 		{ui.warning && <div role="alert" data-testid="chatgpt-revocation-warning" className="rounded-sm border border-border px-3 py-2 text-xs text-muted-foreground">{ui.warning}<button type="button" className="ml-2 cursor-pointer underline underline-offset-2" onClick={ui.dismissWarning}>{t("settings.chatgpt.dismiss")}</button></div>}

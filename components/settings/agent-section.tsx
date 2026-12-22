@@ -31,11 +31,13 @@
  * grays whole-row (a choice without a key would only BLOCK another
  * engine's auto-activation).
  *
- * Tools — the owner's final list (2026-09-19): research, demo, visual, pdf.
- * The UI writes explicit booleans for all four (simpler to reason about,
+ * Tools — the owner's final list (2026-09-19): research, demo, visual, pdf,
+ * plus the main-session memory switch (`query_sessions`, off by default).
+ * The UI writes explicit booleans for every row (simpler to reason about,
  * sanitize-equivalent). Absent key = enabled, EXCEPT demo, which is opt-in
- * (owner 2026-12-04: it is the one tool that burns credits per run) — its
- * row says so in the hint line and `toolEnabledByDefault` owns the answer.
+ * (owner 2026-12-04: it is the one tool that burns credits per run) and
+ * query_sessions, which stays off until the owner turns it on — its row
+ * says so in the hint line and `toolEnabledByDefault` owns the answer.
  *
  * Prompts: GET /api/settings/prompts segments — Teacher, Prober, Practice,
  * then Shared LAST. The server returns each agent's actual segments,
@@ -57,8 +59,7 @@ import { useInteractionLayers } from "@/components/interaction-layers";
 import { useSettingsSaved } from "@/components/settings-signal";
 import { defaultOrderLevel, populateLevel } from "@/components/thinking-default";
 import { RefreshCw } from "lucide-react";
-import { MODEL_CATALOG_LOAD_ERROR, refreshRemoteModelCatalog, useModelCatalog } from "@/components/model-catalog";
-import type { ModelCatalogRefreshOutcome } from "@/src/core";
+import { CATALOG_REFRESH_MESSAGES, MODEL_CATALOG_LOAD_ERROR, refreshRemoteModelCatalog, useModelCatalog } from "@/components/model-catalog";
 import { Hint } from "@/components/ui/hint";
 import { Button } from "@/components/ui/button";
 import { PromptSegmentDialog, type PromptDeleteOutcome, type PromptSaveOutcome } from "./prompt-segment-dialog";
@@ -68,6 +69,7 @@ import {
 	COMPACTION_THRESHOLD_FLOOR,
 	DEFAULT_LOCALE,
 	MODEL_SLOTS,
+	QUERY_SESSIONS_TOOL,
 	SEARCH_ENGINES,
 	STANDARD_USER_SETTINGS,
 	resolveSettings,
@@ -101,8 +103,7 @@ const SLOT_META: Record<ModelSlotName, { label: MessageKey; roster: MessageKey }
 	vision: { label: "settings.agent.slotVision", roster: "settings.agent.slotVisionHint" },
 };
 
-/** The owner's final toggleable-tool list (confirm with the user before
- *  changing — the Teacher stream settled this 2026-09-19). */
+/** The job-tool rows (the memory switch carries its own label and help). */
 export const TOGGLE_TOOLS = ["research", "demo", "visual", "pdf"] as const;
 
 const CATALOG_REFRESH_MESSAGES: Record<ModelCatalogRefreshOutcome | "pending" | "failed", MessageKey> = {
@@ -910,6 +911,17 @@ export function AgentSection({
 						</SettingsRow>
 					);
 				})()}
+				<SettingsRow
+					label="Session tools"
+					hint="Lets the main session agent search and query saved learning sessions."
+					testid="session-tools-row"
+				>
+					<Toggle
+						checked={agent?.tools?.[QUERY_SESSIONS_TOOL] ?? true}
+						label="Session tools"
+						onChange={(on) => onSectionChange(composeTool(agent, QUERY_SESSIONS_TOOL, on))}
+					/>
+				</SettingsRow>
 				{/* The quizzing mechanic (owner 2026-09-27): segmented — exactly one
 				    of Multiple choice / Free recall is active; the choice swaps which
 				    quizzing tool BOTH agents carry (prober checks + teach checks).

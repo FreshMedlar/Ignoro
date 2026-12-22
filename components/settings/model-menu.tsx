@@ -15,14 +15,16 @@
  * Keyboard machine (owner polish, 2026-09-17): focus STAYS in the search
  * field — ↑/↓ walk the filtered results (clamped, no wrap), Enter picks
  * the walked row (or the first result when nothing is walked).
- * stopPropagation keeps these keys out of every other listener while the
- * menu is open.
+ * In a no-match model search, ↓ can focus the explicit catalog refresh
+ * button; ↑ or activation returns focus to search.
  */
 
 import { useEffect, useRef, useState } from "react";
+import { RefreshCw } from "lucide-react";
 import type { ModelCatalogEntry } from "@/src/core";
 import { CLAUDE_CODE_PROVIDER, CUSTOM_PROVIDER, DEFAULT_LOCALE, fuzzyScore, subscriptionLabel, translate, type Locale } from "@/src/core";
 import { formatTokens } from "@/components/usage-format";
+import { CATALOG_REFRESH_MESSAGES, refreshRemoteModelCatalog } from "@/components/model-catalog";
 import { SearchMenuList } from "./search-menu-list";
 import { useLocale, useT } from "@/components/i18n";
 
@@ -62,6 +64,17 @@ export function ModelMenuList({
 	vision?: boolean;
 }) {
 	const { locale, t } = useLocale();
+	// No-match escape hatch (#1041): use the same explicit POST as Agent
+	// settings. Keep the pending state for the open menu, even if the user
+	// changes the query to one with matches while the check is in flight.
+	const [refreshState, setRefreshState] = useState<keyof typeof CATALOG_REFRESH_MESSAGES>();
+	const pending = refreshState === "pending";
+	async function refresh() {
+		if (pending) return;
+		setRefreshState("pending");
+		try { setRefreshState(await refreshRemoteModelCatalog()); }
+		catch { setRefreshState("failed"); }
+	}
 	// Vision slot: built-ins must report image input; custom-endpoint models
 	// stay selectable (the endpoint may not report a modality). Image-capable
 	// ones float to the top of the list.
@@ -84,6 +97,21 @@ export function ModelMenuList({
 				placeholder={t("settings.modelMenu.searchModels")}
 				loading={t("settings.modelMenu.loadingModels")}
 				empty={t("settings.modelMenu.noModels")}
+				emptyAction={(buttonRef, focusSearch) => <div className="mt-2 flex flex-col items-center gap-1">
+					<button ref={buttonRef} type="button" data-testid="model-catalog-refresh" aria-label={t("settings.modelMenu.refreshAria")} title={t("settings.modelMenu.refreshAria")} aria-busy={pending} disabled={pending}
+						onClick={() => { focusSearch(); void refresh(); }}
+						onKeyDown={(event) => {
+							if (event.key !== "ArrowUp") return;
+							event.preventDefault();
+							event.stopPropagation();
+							focusSearch();
+						}}
+						className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-accent focus-visible:bg-accent disabled:opacity-60">
+						<RefreshCw aria-hidden="true" className={`size-3 ${pending ? "animate-spin" : ""}`} />
+						{t("settings.modelMenu.refresh")}
+					</button>
+					{refreshState && <span role="status" className={`text-xs ${refreshState === "failed" ? "text-destructive" : ""}`}>{CATALOG_REFRESH_MESSAGES[refreshState]}</span>}
+				</div>}
 				renderItem={(m) => <>
 					<span className="flex items-center justify-between gap-2">
 						<span className="truncate text-card-foreground">{m.name}</span>

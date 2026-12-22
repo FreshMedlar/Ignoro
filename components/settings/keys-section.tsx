@@ -39,10 +39,11 @@ import {
 	type Locale,
 	type Translator,
 } from "@/src/core";
-import { SettingsGroup } from "./controls.tsx";
+import { SettingsGroup, ThinSelect } from "./controls.tsx";
 import { useLocale, useT } from "@/components/i18n";
 import { SubscriptionConnections } from "./subscription-connections.tsx";
 import { ClaudeCodeInstallationStatus } from "./claude-code-status.tsx";
+import { AntigravityInstallationStatus } from "./antigravity-status.tsx";
 import { ProviderMenuList } from "./model-menu.tsx";
 import { useInteractionLayer, useInteractionLayers, useOptionalInteractionLayers } from "@/components/interaction-layers";
 import { isInteractionScopeEligible } from "@/components/plugin-input-focus";
@@ -174,6 +175,7 @@ return translate(locale, "settings.keys.statusLine", { masked: tail, chars })
 function KeyTableRow({
 	label,
 	docsUrl,
+	hint,
 	status,
 	visible = true,
 	expanded,
@@ -186,6 +188,7 @@ function KeyTableRow({
 	label: string;
 	/** The "Get a key ↗" target — curated keys carry one. */
 	docsUrl?: string;
+	hint?: string;
 	status: AuthKeyStatus;
 	/** Keep the owner mounted while its dictation engine is not selected. */
 	visible?: boolean;
@@ -279,6 +282,7 @@ const { locale, t } = useLocale();
 						</button>
 					)}
 				</div>
+				{hint && <p className="px-1 text-xs text-muted-foreground">{hint}</p>}
 				{error && (
 					<p role="alert" data-testid={`${testid}-error`} className="px-1 text-xs text-error">
 						{error}
@@ -644,6 +648,7 @@ export function KeysSection({
 
 			<SettingsGroup label={t("settings.keys.groupExternalCli")} testid="group-external-cli">
 				<ClaudeCodeInstallationStatus />
+				<AntigravityInstallationStatus />
 			</SettingsGroup>
 
 			<SettingsGroup label={t("settings.keys.groupDictation")} testid="group-dictation">
@@ -672,6 +677,7 @@ export function KeysSection({
 				{toolRows.filter(status => status.id !== "DEEPGRAM_API_KEY").map((status) => (
 					<KeyTableRow
 						key={status.id}
+						hint={status.id === "DEEPSEEK_SEARCH_API_KEY" ? status.info?.description : undefined}
 						label={status.info?.label ?? status.id}
 						docsUrl={status.info?.docsUrl}
 						status={status}
@@ -1010,11 +1016,11 @@ function CustomEndpointEditor({
 				disabled={busy}
 				className="h-7 min-w-0 rounded-sm border border-border bg-background px-1.5 font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-muted-foreground/50"
 			/>
-			<label className="flex items-center gap-2 text-xs">{t("settings.keys.authentication")}
-				<select aria-label={t("settings.keys.authAria")} data-testid="custom-auth-mode" value={authMode} disabled={busy || pinsBusy} onChange={(e) => { setAuthMode(e.target.value as "keyless" | "apiKey"); setReuseKey(false); }}>
-					<option value="keyless">{t("settings.keys.keyless")}</option><option value="apiKey">{t("settings.keys.apiKey")}</option>
-				</select>
-			</label>
+			<div className="flex items-center gap-2 text-xs">{t("settings.keys.authentication")}
+				<ThinSelect ariaLabel={t("settings.keys.authAria")} testid="custom-auth-mode" value={authMode} disabled={busy || pinsBusy}
+					options={[{ value: "keyless", label: t("settings.keys.keyless") }, { value: "apiKey", label: t("settings.keys.apiKey") }]}
+					onChange={value => { setAuthMode(value); setReuseKey(false); }} />
+			</div>
 			{authMode === "apiKey" && keySource === "env" && <p className="text-[11px] text-muted-foreground" data-testid="custom-env-owned">{t("settings.keys.envOwnedHint")}</p>}
 			{authMode === "apiKey" && keyPresent && (changedTarget || keyReuseRequired) && <label className="text-[11px]"><input type="checkbox" data-testid="custom-reuse-key" checked={reuseKey} onChange={(e) => setReuseKey(e.target.checked)} /> {t("settings.keys.reuseKey")}</label>}
 			<div className="flex items-center gap-2">
@@ -1097,18 +1103,9 @@ function CustomEndpointEditor({
 										disabled={pinsBusy}
 										className="h-7 w-20 shrink-0 rounded-sm border border-border bg-background px-1.5 text-right font-mono text-[11px] text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-muted-foreground/50"
 									/>
-									<select
-										value={d.reasoning}
-										onChange={(e) => setDraft(m, { reasoning: e.target.value as PinDraft["reasoning"] })}
-										aria-label={t("settings.keys.reasoningAria", { id: m.id })}
-										data-testid={pinTestid("custom-pin-reasoning", m.id)}
-										disabled={pinsBusy}
-										className="h-7 shrink-0 rounded-sm border border-border bg-background px-1 font-ui text-[11px] text-foreground outline-none focus:border-muted-foreground/50"
-									>
-										<option value="">{t("settings.keys.reasoningReported")}</option>
-										<option value="on">{t("settings.keys.reasoningSupported")}</option>
-										<option value="off">{t("settings.keys.reasoningUnsupported")}</option>
-									</select>
+									<ThinSelect value={d.reasoning} onChange={reasoning => setDraft(m, { reasoning })}
+										ariaLabel={t("settings.keys.reasoningAria", { id: m.id })} testid={pinTestid("custom-pin-reasoning", m.id)} disabled={pinsBusy}
+										options={[{ value: "", label: t("settings.keys.reasoningReported") }, { value: "on", label: t("settings.keys.reasoningSupported") }, { value: "off", label: t("settings.keys.reasoningUnsupported") }]} />
 								</div>
 							);
 						})}

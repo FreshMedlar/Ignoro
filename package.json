@@ -1,6 +1,6 @@
 {
 	"name": "ignoro",
-	"version": "0.8.0-ignoro.5",
+	"version": "0.9.3-ignoro.1",
 	"license": "AGPL-3.0-only",
 	"author": {
 		"name": "FreshMedlar",
@@ -29,8 +29,8 @@
 		"debrand": "node scripts/rebrand/debrand.mjs"
 	},
 	"dependencies": {
-		"@earendil-works/pi-agent-core": "1.7.0",
-		"@earendil-works/pi-ai": "1.7.0",
+		"@earendil-works/pi-agent-core": "1.10.0",
+		"@earendil-works/pi-ai": "1.10.0",
 		"@modelcontextprotocol/sdk": "1.32.1",
 		"@mozilla/readability": "^0.6.0",
 		"@radix-ui/react-focus-scope": "1.1.16",

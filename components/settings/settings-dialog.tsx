@@ -35,6 +35,7 @@ import {
 } from "react";
 import { BotIcon, KeyIcon, KeyboardIcon, PaletteIcon, PlugIcon, PuzzleIcon, SettingsIcon, WaypointsIcon, type LucideIcon } from "lucide-react";
 import { HostDialog } from "@/components/host-dialog";
+import { PluginIdentityIcon } from "@/components/plugin-icon";
 import { useInteractionLayers, type CloseOutcome } from "@/components/interaction-layers";
 import {
 	CURRENT_SETTINGS_VERSION,
@@ -46,6 +47,7 @@ import {
 	type DisclosureKind,
 	type GraphSettings,
 	type Locale,
+	type PluginInfo,
 	type UserSettings,
 } from "@/src/core";
 import { useAppearance } from "./appearance.tsx";
@@ -274,7 +276,7 @@ export function SettingsDialogBody({
 	}, [normalizedInitial, navigationRequest]);
 
 	const visibleSections = restricted ? SECTIONS.filter(section => section.id !== "keys") : SECTIONS;
-	const enabledPlugins = snapshot.plugins.filter(plugin => plugin.info.enabled);
+	const enabledPlugins = snapshot.plugins.filter(plugin => plugin.info.enabled && (plugin.info.origin === "core" || snapshot.communityEnabled));
 	const visiblePlugins = restricted ? enabledPlugins.filter(plugin => plugin.info.origin === "core") : enabledPlugins;
 	const activePluginId = active.startsWith("plugin:") ? active.slice("plugin:".length) : null;
 	const activePlugin = visiblePlugins.find(plugin => plugin.info.id === activePluginId);
@@ -487,7 +489,8 @@ export function SettingsDialogBody({
 								}`}
 								onClick={() => setActive(s.id)}
 							>
-								{s.icon && <s.icon aria-hidden="true" focusable="false" className="size-3.5 shrink-0" />}
+								{"icon" in s ? <s.icon aria-hidden="true" focusable="false" className="size-3.5 shrink-0" />
+									: <PluginIdentityIcon info={s.plugin} className="size-3.5 shrink-0" />}
 								<span className="min-w-0">{s.label}</span>
 							</button>
 							{(s.id === "plugins" || (restricted && s.id === "core-plugins" && visiblePlugins.length > 0)) && <hr className="my-2 border-border" />}

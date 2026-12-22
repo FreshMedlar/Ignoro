@@ -38,9 +38,10 @@ import { useT } from "@/components/i18n";
 import { coreShortcutBindings, pluginShortcutScopeLabel, useKeymapRevision, usePluginShortcutRows } from "../plugin-shortcuts";
 
 const SCOPES: { scope: KeyScope; label: MessageKey }[] = [
-{ scope: "global", label: "settings.keyboard.scopeGlobal" },
-{ scope: "chat", label: "settings.keyboard.scopeChat" },
-{ scope: "graph", label: "settings.keyboard.scopeGraph" },
+	{ scope: "global", label: "settings.keyboard.scopeGlobal" },
+	{ scope: "right-panel", label: "settings.keyboard.scopeRightPanel" },
+	{ scope: "chat", label: "settings.keyboard.scopeChat" },
+	{ scope: "graph", label: "settings.keyboard.scopeGraph" },
 ];
 
 /** The overrides map after ONE change (pure — exported for tests):
