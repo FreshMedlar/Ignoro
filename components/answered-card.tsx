@@ -50,6 +50,7 @@ export function AnsweredCard(props: AnsweredCardProps) {
  */
 function AnsweredQuestion({ answer: savedAnswer, input, toolCallId }: AnsweredCardProps) {
 	const t = useT();
+	const { locale } = useLocale();
 	const answer = answerForPresentation(savedAnswer, input);
 	const optionLetters = answeredOptionLetters(savedAnswer, input);
 
@@ -248,9 +249,9 @@ function AnsweredQuestion({ answer: savedAnswer, input, toolCallId }: AnsweredCa
 				/>
 			)}
 
-			{isQuiz && answer.explanation && <QuestionDisclosure label={t("answered.why")} text={answer.explanation} />}
+			{isQuiz && answer.explanation && <QuestionDisclosure label="Why" text={answer.explanation} />}
 			{isExplain && typeof answer.committed === "string" && answer.committed.trim()
-				&& <QuestionDisclosure label={t("answered.answerLabel")} text={answer.committed} />}
+				&& <QuestionDisclosure label="Answer" text={answer.committed} />}
 		</div>
 	);
 }

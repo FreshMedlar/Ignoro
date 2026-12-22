@@ -263,6 +263,7 @@ function DemoFrame({ title, html, dock, docked, inverted, onInvert, sourcePendin
 	onInvert(next: boolean): void;
 	sourcePending: boolean;
 }) {
+	const t = useT();
 	const actions = useContext(ChatActionsContext);
 	const frameRef = useRef<HTMLDivElement>(null);
 	const iframeRef = useRef<HTMLIFrameElement>(null);

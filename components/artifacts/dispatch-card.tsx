@@ -54,6 +54,7 @@ export function DispatchCard({ toolCallId, kind }: { toolCallId: string; kind: J
 }
 
 function DispatchStatusLine({ label, outcome }: { label: string; outcome?: DispatchOutcome }) {
+	const t = useT();
 	const Icon = outcome === "error" ? XIcon : outcome === "done" ? CheckIcon : CircleHelpIcon;
 	return (
 		<TranscriptNote testId={outcome ? "dispatch-settled" : "dispatch-unavailable"} className="whitespace-nowrap">

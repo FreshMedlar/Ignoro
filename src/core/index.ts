@@ -120,7 +120,7 @@ export * from "./session-markdown.ts";
 export * from "./side-chat.ts";
 export * from "./plugins.ts";
 export { normalizePluginIcon } from "./plugin-icon.ts";
-export { COMMUNITY_README_IMAGE_COUNT, communityListingReport, communityReadmeBase, communityReadmeImagePath, communitySource, type CommunityOffer, type CommunityReadme } from "./community-catalog.ts";
+export { COMMUNITY_README_IMAGE_COUNT, communityReadmeBase, communityReadmeImagePath, communitySource, type CommunityOffer, type CommunityReadme } from "./community-catalog.ts";
 export { pluginVersionLabel, type PluginUpdateSettings } from "./plugin-update-settings.ts";
 export * from "./plugin-questions.ts";
 export * from "./plugin-problems.ts";

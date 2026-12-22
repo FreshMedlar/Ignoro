@@ -58,7 +58,7 @@ it("fetches once without credentials from configured feedUrl and offers only the
 	};
 	const launch = () => {
 		const win = fakeWindow();
-		const service = startMessages(win, dismissalStore(profile), { fetchImpl, feedUrl });
+		const service = startMessages(win, dismissalStore(profile), "0.9.3", { fetchImpl, feedUrl });
 		win.emit("ready-to-show");
 		return service;
 	};
@@ -87,7 +87,7 @@ it("returns silently for HTTP, JSON, UTF-8, and streamed oversize failures", asy
 	}), { headers: { "Content-Length": "100", "Content-Encoding": "gzip" } });
 	for (const response of [new Response("", { status: 404 }), new Response("{"), new Response(Uint8Array.of(0xff)), oversized]) {
 		const win = fakeWindow();
-		const service = startMessages(win, emptyStore(), { fetchImpl: async () => response, feedUrl });
+		const service = startMessages(win, emptyStore(), "0.9.3", { fetchImpl: async () => response, feedUrl });
 		win.emit("ready-to-show");
 		assert.equal(await service.take(), null);
 	}
@@ -114,7 +114,7 @@ it("skips and aborts when the first window is no longer quiet or the deadline el
 	]) {
 		const win = fakeWindow();
 		let aborted = false;
-		const service = startMessages(win, emptyStore(), {
+		const service = startMessages(win, emptyStore(), "0.9.3", {
 			windowMs: 15,
 			feedUrl,
 			fetchImpl: (_url: string, { signal }: { signal: AbortSignal }) => new Promise((_resolve, reject) => signal.addEventListener("abort", () => { aborted = true; reject(signal.reason); })),
@@ -131,7 +131,7 @@ it("skips and aborts when the first window is no longer quiet or the deadline el
 
 it("allows the same-URL history update during hydration without cancelling startup", async () => {
 	const win = fakeWindow();
-	const service = startMessages(win, emptyStore(), { feedUrl, fetchImpl: async () => Response.json(feed(newest)) });
+	const service = startMessages(win, emptyStore(), "0.9.3", { feedUrl, fetchImpl: async () => Response.json(feed(newest)) });
 	const url = "http://127.0.0.1:9000/";
 	win.webContents.emit("did-start-navigation", { isMainFrame: true, isSameDocument: false, url });
 	win.emit("ready-to-show");
@@ -142,7 +142,7 @@ it("allows the same-URL history update during hydration without cancelling start
 it("waits for paint and first focus within the startup window without focusing the window itself", async () => {
 	const win = fakeWindow();
 	win.isFocused = () => false;
-	const service = startMessages(win, emptyStore(), { feedUrl, fetchImpl: async () => Response.json(feed(newest)) });
+	const service = startMessages(win, emptyStore(), "0.9.3", { feedUrl, fetchImpl: async () => Response.json(feed(newest)) });
 	let settled = false;
 	const result = service.take().then((offer: unknown) => { settled = true; return offer; });
 	await new Promise<void>(resolve => setImmediate(resolve));
@@ -158,7 +158,7 @@ it("waits for paint and first focus within the startup window without focusing t
 it("makes no outbound request when no startup feed URL is configured and has no upstream website notifier", async () => {
 	const win = fakeWindow();
 	let called = false;
-	const service = startMessages(win, emptyStore(), {
+	const service = startMessages(win, emptyStore(), "0.9.3", {
 		feedUrl: "",
 		fetchImpl: async () => { called = true; return Response.json(feed(newest)); },
 	});

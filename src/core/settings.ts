@@ -587,6 +587,10 @@ export interface UserSettings {
 	dictation?: DictationSettings;
 	/** Explicit app-wide opt-in; absent/invalid is off, including older records. */
 	claudeCode?: { enabled?: boolean };
+	/** Antigravity ACP is present in the tree but unreachable: no route, no
+	 *  settings row and no provider registration (fork decision 2026-12-15).
+	 *  The field survives only so the dormant modules still typecheck. */
+	antigravity?: { enabled?: boolean };
 	agent?: AgentSettings;
 	/** The strong/cheap/vision model slots (model slots wave, 2026-09-20). */
 	models?: ModelsSettings;

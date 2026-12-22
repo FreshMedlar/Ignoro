@@ -618,6 +618,7 @@ export function SessionPlanPopup({ pageTarget, onDockChange, restored = false, .
 	restored?: boolean;
 	onDockChange(docked: boolean): void;
 }) {
+	const t = useT();
 	const { onClose } = props;
 	const [mount, setMount] = useState<{ target: HTMLElement; dock?: DockablePageWidget }>();
 	useLayoutEffect(() => {
@@ -648,6 +649,7 @@ export function PlanPopup({ messages, onClose, nodeLink, onFollowNode, dock, onD
 	dock?: DockablePageWidget;
 	onDockChange?(docked: boolean): void;
 }) {
+	const t = useT();
 	const tree = useMemo(() => latestTree(messages), [messages]);
 	const statuses = useMemo(
 		() => (tree ? derivePlanStatuses(tree, messages as Parameters<typeof derivePlanStatuses>[1]) : null),

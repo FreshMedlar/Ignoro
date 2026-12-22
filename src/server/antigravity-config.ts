@@ -5,9 +5,15 @@ import { ANTIGRAVITY_MINIMUM_VERSION, type AntigravityStatus } from "../core/con
 import { settingsStore } from "../store/settings.ts";
 import { initAuthEnv } from "./keys.ts";
 
-/** Fresh admission state, not a process-wide cache. */
+/** Antigravity does not ship in Ignoro (owner decision 2026-12-15). The
+ *  subsystem's modules remain in the tree because upstream threaded them
+ *  through session persistence, compaction and the question ledger, but this
+ *  admission switch is pinned off: no route, no settings row, no provider
+ *  registration and no CLI probe, not even for a hand-edited
+ *  `antigravity: { enabled: true }` in settings.json. Re-enabling the feature
+ *  means restoring this read, the route and the settings surface together. */
 export function antigravityEnabled(): boolean {
-	return settingsStore.readSettings()?.antigravity?.enabled === true;
+	return false;
 }
 
 interface CatalogCache {

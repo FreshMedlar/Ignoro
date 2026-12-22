@@ -9,7 +9,7 @@ import { usePlugins } from "@/components/plugins";
 import { CatalogReadmeMarkdown } from "@/components/passive-markdown";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { communityListingReport, communityReadmeBase, communityReadmeImagePath, communitySource, type CommunityOffer, type CommunityReadme } from "@/src/core";
+import { communityReadmeBase, communityReadmeImagePath, communitySource, type CommunityOffer, type CommunityReadme } from "@/src/core";
 import { ThinSelect } from "./controls";
 import { PluginEnableControls } from "./plugin-enable-controls";
 

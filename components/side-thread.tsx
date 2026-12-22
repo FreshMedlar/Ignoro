@@ -210,6 +210,7 @@ export function SideThreadPopover({ state, chatId, composer, dockAnchor, onIniti
 	state: SideThreadState; chatId: string; composer: () => HTMLElement | null; dockAnchor?: () => HTMLElement | null;
 	onInitialFrame?: (frame: FloatingFrame) => void; onFrameCommit?: (frame: FloatingFrame) => void;
 } & SideThreadHandlers) {
+	const t = useLocale().t;
 	const controller = useOptionalInteractionLayers();
 	const boxRef = useRef<HTMLDivElement>(null);
 	const anchor = state.anchor;
@@ -239,5 +240,6 @@ export function SideThreadPopover({ state, chatId, composer, dockAnchor, onIniti
 	</FloatingWindow>;
 }
 export function SideThreadPanel({ children }: { children: ReactNode }) {
+	const t = useLocale().t;
 	return <aside aria-label={t("side.header")} data-testid="side-thread-panel" className="flex min-h-0 min-w-0 flex-1 flex-col p-3">{children}</aside>;
 }

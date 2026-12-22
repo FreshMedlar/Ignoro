@@ -2,7 +2,7 @@
 
 import { useCallback, useContext, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { CLAUDE_CODE_PROVIDER, sessionCacheHitRate, subscriptionLabels, subscriptionLabel, type cliContextWindowOf, type SessionPricing, type TurnUsage } from "@/src/core";
+import { ANTIGRAVITY_PROVIDER, CLAUDE_CODE_PROVIDER, sessionCacheHitRate, subscriptionLabels, subscriptionLabel, type cliContextWindowOf, type SessionPricing, type TurnUsage } from "@/src/core";
 import { formatCredits, formatTokens, planCostLabel, prettyModel } from "@/components/usage-format";
 import { ComposerModelSeed, ModelControl, catalogLimits, composerModelLabel, longestThinkingLabel, modelLabelCells, useModelCatalog } from "@/components/model-picker";
 import { usePopoverDismiss } from "@/components/popover-dismiss";
@@ -40,7 +40,7 @@ export function contextLimitForModel(model: string | undefined, limits: Readonly
  * calculator. Missing cost stays "—", never fake zero. Context is a separate
  * completed-conversation measurement, never a money-log/summarizer fold or
  * transcript estimate. Its denominator follows the selected model, from the
- * catalog or the session's CLI report. Only Antigravity's selected route
+ * catalog or the session's CLI report.
  * shows its native occupancy instead of the usual usage-bucket reading.
  * Successful compaction clears the numerator and any old CLI report.
  */
@@ -135,7 +135,7 @@ export function StatsBar({
 	// otherwise "—" (never a fake "0 credits").
 	const pricedCount = turns.length - unpriced - subscription;
 	const providers = pricing?.subscriptionProviders ?? subscriptionLabels(turns.map((turn) => turn.model));
-	const cliBilled = turns.some((turn) => turn.model.startsWith(`${CLAUDE_CODE_PROVIDER}:`) || turn.model.startsWith(`${ANTIGRAVITY_PROVIDER}:`));
+	const cliBilled = turns.some((turn) => turn.model.startsWith(`${CLAUDE_CODE_PROVIDER}:`));
 	const costLabel = planCostLabel(pricedCount > 0 ? cost : null, cliBilled ? [...providers, "CLI"] : providers);
 
 	return (
@@ -255,6 +255,8 @@ export function StatsBar({
 				{dictationSlot && <div className="lh-composer-dictation">{dictationSlot}</div>}
 				<ModelControl chatId={chatId} onModelChange={modelChanged} seed={seed} onFit={updateFit} />
 			</div>
+		</div>
+		</div>
 		</div>
 	);
 }

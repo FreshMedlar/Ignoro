@@ -982,6 +982,16 @@ export const en = {
 	"chat.wentWrong": "Something went wrong: {message}",
 	"chat.aiNotice": "Answers are AI-generated and can be wrong. Check anything important.",
 	"graph.loadFailed": "Unable to load knowledge graph.",
+"submitted.openLabelAria": "Open {label} fullscreen",
+	"art.statusUnavailable": "Status unavailable",
+	"art.openDemoAria": "Open {title} in right panel",
+	"art.widenWindow": "Widen the window to show this demo.",
+	"answered.answerLabel": "Answer",
+	"settings.keyboard.scopeRightPanel": "Right panel",
+	"picker.noProviderFooter": "No models — add a provider key in Providers",
+	"pluginChrome.unavailable": "unavailable",
+	"settings.modelMenu.refresh": "Refresh",
+	"settings.modelMenu.refreshAria": "Refresh model catalog",
 } as const;
 
 /** Every translation key in the app. */

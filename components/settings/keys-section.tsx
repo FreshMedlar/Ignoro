@@ -43,7 +43,6 @@ import { SettingsGroup, ThinSelect } from "./controls.tsx";
 import { useLocale, useT } from "@/components/i18n";
 import { SubscriptionConnections } from "./subscription-connections.tsx";
 import { ClaudeCodeInstallationStatus } from "./claude-code-status.tsx";
-import { AntigravityInstallationStatus } from "./antigravity-status.tsx";
 import { ProviderMenuList } from "./model-menu.tsx";
 import { useInteractionLayer, useInteractionLayers, useOptionalInteractionLayers } from "@/components/interaction-layers";
 import { isInteractionScopeEligible } from "@/components/plugin-input-focus";
@@ -648,7 +647,6 @@ export function KeysSection({
 
 			<SettingsGroup label={t("settings.keys.groupExternalCli")} testid="group-external-cli">
 				<ClaudeCodeInstallationStatus />
-				<AntigravityInstallationStatus />
 			</SettingsGroup>
 
 			<SettingsGroup label={t("settings.keys.groupDictation")} testid="group-dictation">

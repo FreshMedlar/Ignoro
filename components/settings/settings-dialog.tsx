@@ -290,11 +290,11 @@ export function SettingsDialogBody({
 		if (missingPlugin) setActive(management);
 	}, [missingPlugin, management]);
 	const selected = normalizeSectionFor(missingPlugin ? management : active, restricted);
-	const navSections: { id: SectionId; label: string; icon?: LucideIcon }[] = [
+	const navSections: { id: SectionId; label: string; icon?: LucideIcon; plugin?: PluginInfo }[] = [
 		...visibleSections.map(section => ({ id: section.id as SectionId, label: t(section.key), icon: section.icon })),
 		{ id: "core-plugins", label: t("settings.corePlugins"), icon: PlugIcon },
 		...(!restricted ? [{ id: "plugins" as const, label: t("settings.communityPlugins"), icon: PuzzleIcon }] : []),
-		...visiblePlugins.map(plugin => ({ id: `plugin:${plugin.info.id}` as const, label: plugin.info.manifest?.name ?? plugin.info.id })),
+		...visiblePlugins.map(plugin => ({ id: `plugin:${plugin.info.id}` as const, label: plugin.info.manifest?.name ?? plugin.info.id, plugin: plugin.info })),
 	];
 
 	// A save may finish after its original dialog closes. Publish its
@@ -489,8 +489,8 @@ export function SettingsDialogBody({
 								}`}
 								onClick={() => setActive(s.id)}
 							>
-								{"icon" in s ? <s.icon aria-hidden="true" focusable="false" className="size-3.5 shrink-0" />
-									: <PluginIdentityIcon info={s.plugin} className="size-3.5 shrink-0" />}
+								{s.icon ? <s.icon aria-hidden="true" focusable="false" className="size-3.5 shrink-0" />
+									: s.plugin ? <PluginIdentityIcon info={s.plugin} className="size-3.5 shrink-0" /> : null}
 								<span className="min-w-0">{s.label}</span>
 							</button>
 							{(s.id === "plugins" || (restricted && s.id === "core-plugins" && visiblePlugins.length > 0)) && <hr className="my-2 border-border" />}

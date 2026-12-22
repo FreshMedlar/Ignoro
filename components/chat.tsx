@@ -1043,8 +1043,10 @@ export function Chat({
 					draftRef.current = null;
 				}
 				clearError();
-				if (keyRefused && catalogRef.current?.providers.some((p) => p.keyPresent)) openModelPicker();
-				else setSetupOpen(true);
+				// Standard mode has no model picker (owner 2026-12-09): a refused
+				// key lands on the setup dialog, whose models stage is the only
+				// in-app pick surface a standard build has.
+				setSetupOpen(true);
 			});
 		})();
 		return () => {

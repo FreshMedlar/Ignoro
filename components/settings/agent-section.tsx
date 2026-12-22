@@ -59,7 +59,7 @@ import { useInteractionLayers } from "@/components/interaction-layers";
 import { useSettingsSaved } from "@/components/settings-signal";
 import { defaultOrderLevel, populateLevel } from "@/components/thinking-default";
 import { RefreshCw } from "lucide-react";
-import { CATALOG_REFRESH_MESSAGES, MODEL_CATALOG_LOAD_ERROR, refreshRemoteModelCatalog, useModelCatalog } from "@/components/model-catalog";
+import { MODEL_CATALOG_LOAD_ERROR, refreshRemoteModelCatalog, useModelCatalog } from "@/components/model-catalog";
 import { Hint } from "@/components/ui/hint";
 import { Button } from "@/components/ui/button";
 import { PromptSegmentDialog, type PromptDeleteOutcome, type PromptSaveOutcome } from "./prompt-segment-dialog";
@@ -106,7 +106,7 @@ const SLOT_META: Record<ModelSlotName, { label: MessageKey; roster: MessageKey }
 /** The job-tool rows (the memory switch carries its own label and help). */
 export const TOGGLE_TOOLS = ["research", "demo", "visual", "pdf"] as const;
 
-const CATALOG_REFRESH_MESSAGES: Record<ModelCatalogRefreshOutcome | "pending" | "failed", MessageKey> = {
+const CATALOG_REFRESH_MESSAGES: Record<"pending" | "updated" | "unchanged" | "no-providers" | "failed", MessageKey> = {
 	pending: "settings.agent.catalogPending",
 	updated: "settings.agent.catalogUpdated",
 	unchanged: "settings.agent.catalogUnchanged",

@@ -933,7 +933,7 @@ function QuestionDockForm({
 						)}
 					>
 						<QuestionOptionMark multiple={false} selected={sel.dontKnow} />
-						<span>{translate(locale, "question.dontKnow")}</span>
+						<span>{t("question.dontKnow")}</span>
 					</button>
 				)}
 

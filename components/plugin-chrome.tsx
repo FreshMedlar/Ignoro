@@ -150,6 +150,7 @@ const OVERFLOW_ACTION = "flex w-full min-w-0 items-center gap-2 rounded-md px-2 
 const LOCAL_CONTROL_KEYS = /^(?:[0-9 ]|Arrow(?:Up|Down|Left|Right)|Home|End)$/;
 
 function TopBarMount({ item, page, readContext }: { item: RegisteredTopBarItem; page: SurfaceBoundary; readContext: () => TopBarContext | undefined }) {
+	const t = useT();
 	const container = useRef<HTMLDivElement>(null);
 	const latest = useRef(readContext);
 	latest.current = readContext;
