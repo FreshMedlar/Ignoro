@@ -57,6 +57,17 @@ const nextConfig: NextConfig = {
 			"github-copilot-credentials.json*",
 			"xai-credentials.json*",
 			".env*",
+			// Tests are never a runtime asset (2026-12-22). The 0.9.3 merge
+			// widened the trace enough to drag THREE fixture JSONs —
+			// tests/fixtures/tool-rendering/*.json, read only by
+			// tests/tool-content-presentation.test.tsx — into the standalone
+			// root, and scripts/build-server.mjs rightly refuses a repository
+			// entry it cannot account for, so every packaging job died in
+			// "Run node scripts/build-server.mjs". Exclude the directory
+			// itself rather than teach the guard to prune `tests` afterwards:
+			// pruning would hide the next widening, and nothing under tests/
+			// is importable by the server.
+			"tests/**/*",
 		],
 	},
 	// Empirically verified gaps (2026-09-17 standalone smoke): the tracer

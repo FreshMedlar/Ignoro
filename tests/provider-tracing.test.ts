@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 // Use Next's actual bundled matcher, not a different glob implementation.
 const picomatch = require("next/dist/compiled/picomatch");
 const { makeIgnoreFn } = require("next/dist/build/collect-build-traces");
-const patterns = nextConfig.outputFileTracingExcludes!["*"];
+const patterns = nextConfig.outputFileTracingExcludes!["*"]!;
 
 describe("standalone JavaScript tracing exclusions and native workaround policy", () => {
 	for (const windows of [false, true]) {
@@ -37,7 +37,13 @@ describe("standalone JavaScript tracing exclusions and native workaround policy"
 		assert.equal(ignore(`${root}/node_modules/gcp-metadata/build/src/index.js`), false);
 	});
 	it("preserves all secret exclusions exactly", () => {
-		assert.deepEqual(patterns, ["**/data/**/*", "auth.json", "chatgpt-credentials.json*", "github-copilot-credentials.json*", "xai-credentials.json*", ".env*"]);
+		// The six secret patterns are the head of the list, in this order:
+		// nothing may remove, reorder or weaken one. The tail is payload
+		// curation and is pinned just as tightly, so a new exclusion is a
+		// deliberate edit here and never a quiet addition.
+		const secrets = ["**/data/**/*", "auth.json", "chatgpt-credentials.json*", "github-copilot-credentials.json*", "xai-credentials.json*", ".env*"];
+		assert.deepEqual(patterns.slice(0, secrets.length), secrets);
+		assert.deepEqual(patterns.slice(secrets.length), ["tests/**/*"], "curation entries: tests/ is never a runtime asset");
 	});
 	it("retains exactly the narrow native-Turbopack closure workaround and existing runtime includes", () => {
 		assert.deepEqual(nextConfig.outputFileTracingIncludes!["*"], [
