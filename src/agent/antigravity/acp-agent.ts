@@ -48,7 +48,7 @@ const RUNTIME_UNAVAILABLE = "Antigravity is not enabled or the native model cata
 const RETIREMENT_FAILED = "Antigravity process retirement could not be confirmed; its native session cannot be safely resumed";
 const APP_STOP_UNCONFIRMED = "Antigravity did not confirm the application-ended native turn; its session cannot be safely resumed";
 const UNSYNCHRONIZED_END = "Antigravity finished with an unsynchronized native session; its session cannot be safely resumed";
-const FILE_TOOL_GUIDANCE = "For learner files, use the LearnHarness file tools. If no LearnHarness file tool can read it or the result is unreadable, tell the learner what happened and ask for the file in a supported format. Don’t use a shell command to work around it.";
+const FILE_TOOL_GUIDANCE = "For learner files, use the Ignoro file tools. If no Ignoro file tool can read it or the result is unreadable, tell the learner what happened and ask for the file in a supported format. Don’t use a shell command to work around it.";
 class NativeResumeUnavailable extends Error {}
 
 export function defaultRunAcp(args: string[], options: RunAcpBinaryOptions): ChildProcessWithoutNullStreams | null {
@@ -88,8 +88,8 @@ function promptTextBytes(blocks: readonly AcpContentBlock[]): number {
 const REPLAY_TOO_LARGE = "This lesson's pending input is too large for Antigravity to resume. Switch this lesson to another provider to continue.";
 class LessonReplayRefusal extends Error {}
 
-/** Only explicitly identified LearnHarness MCP tools may receive permission. */
-export function isLearnHarnessPermissionRequest(params: Record<string, unknown>, activeTools: readonly { name: string }[]): boolean {
+/** Only explicitly identified Ignoro MCP tools may receive permission. */
+export function isIgnoroPermissionRequest(params: Record<string, unknown>, activeTools: readonly { name: string }[]): boolean {
 	const toolCall = params.toolCall as { name?: unknown; title?: unknown } | undefined;
 	// A display title is not an identity. Native AGY may omit the name;
 	// such a permission request cannot be safely approved by this host.
@@ -423,7 +423,7 @@ export interface AcpFrontendOptions {
 	/** Managed plugin host's declared input tools, not plugin-supplied predicates. */
 	externalInputToolNames?: readonly string[];
 	/** Main tutoring host only: a successful turn must have visible text or an
-	 * actual admitted LearnHarness tool call, not merely native actions. */
+	 * actual admitted Ignoro tool call, not merely native actions. */
 	requireVisibleReply?: boolean;
 	/** Main teaching host's exact ledger-owned annotated question tools. */
 	annotatedQuestionToolNames?: readonly string[];
@@ -897,7 +897,7 @@ export function createAcpFrontendAgent(base: Agent, onUsageOrOpts?: ((usage: Ass
 			live.client.setPermissionHandler(params => {
 				if (dispatched && params.sessionId === live?.sessionId) actionDiagnostics?.observe(params.toolCall);
 				if (!live || !dispatched || terminal || uncertain || appStopped || signal.aborted || params.sessionId !== live.sessionId) return false;
-				const allowed = isLearnHarnessPermissionRequest(params, tools);
+				const allowed = isIgnoroPermissionRequest(params, tools);
 				// ACP does not identify which prompt sent the request when a steer
 				// overlaps the replaced prompt. Omit the specific notice if ambiguous.
 				if (!allowed && latestWirePrompt && wirePending.size === 1 && wirePending.has(latestWirePrompt) && isRecord(params.toolCall)) unapprovedToolRequest = true;
