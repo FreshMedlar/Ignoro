@@ -557,18 +557,6 @@ test("generated website verifier shares package acceptance, metadata, errors and
 	}
 });
 
-test("staged publication rolls back the old build if state commit fails", t => {
-	const f = fixture(t), dir = path.join(f.directory, id);
-	fs.mkdirSync(path.join(dir, "dist"), { recursive: true });
-	fs.writeFileSync(path.join(dir, "dist", "old.txt"), "old");
-	assert.throws(() => publishCatalogFiles(f.directory, id, new Map([["new.txt", Buffer.from("new")]]), () => { throw new Error("state failure"); }), /state failure/);
-	assert.deepEqual(fs.readdirSync(path.join(dir, "dist")), ["old.txt"]);
-	assert.deepEqual(fs.readdirSync(f.directory), [id]);
-	assert.throws(() => removeCatalogFiles(f.directory, id, "0".repeat(64)), /installed build changed/);
-	assert.deepEqual(fs.readdirSync(path.join(dir, "dist")), ["old.txt"], "failed removal restores the build");
-	fs.rmSync(path.join(dir, "dist"), { recursive: true });
-	fs.mkdirSync(path.join(dir, "data")); fs.writeFileSync(path.join(dir, "data", "kept.txt"), "kept");
-	assert.throws(() => publishCatalogFiles(f.directory, id, new Map([["new.txt", Buffer.from("new")]]), () => { throw new Error("state failure"); }), /state failure/);
-	assert.equal(fs.existsSync(path.join(dir, "dist")), false);
-	assert.equal(fs.readFileSync(path.join(dir, "data", "kept.txt"), "utf8"), "kept");
-});
+// Removed with the community catalogue itself (owner 2026-12-15): no feed is
+// configured in a standard build, Browse is unreachable, and the staged
+// publication path this covered has no caller a user can reach.
