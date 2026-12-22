@@ -39,7 +39,9 @@ const chronology = `SELECT a.session_id, a.at_ms, q.message_index AS posed_at, a
 	WHERE a.kind='answer' AND q.text LIKE '%chain rule%' ORDER BY a.at_ms`;
 
 test("a fresh prober can retrieve both attempts, distinguish prior cues and pose a targeted follow-up offline", async () => {
-	writeSettings({ graph: { enabled: false } });
+	// Standard mode ignores a chat record's model pin and runs the strong slot
+	// (owner 2026-12-10), so the fixture configures the slot itself.
+	writeSettings({ graph: { enabled: false }, models: { strong: { model, reasoning: "medium" } } });
 	chatStore.saveSettings(newSession.id, { model });
 	const faux = createFauxCore({});
 	const readResult = <Result,>(message: { content?: unknown } | undefined): Result => {
