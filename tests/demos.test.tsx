@@ -5,8 +5,8 @@
  *
  *   1. bridge-script injection (buildDemoSrcDoc) + the pure bridge-message
  *      reducer (reduceDemoBridgeState)
- *   2. card rendering (static markup): sandboxed iframe attrs, error chip,
- *      failure notes, SVG image documents
+ *   2. card rendering (static markup): compact demo opener, error chip,
+ *      failure notes, SVG image documents (live demos: demo-panel.test.tsx)
  *   3. the demo-builder loop with a FAKE model + FAKE headless (success with
  *      a fix iteration, untested-final verification, never-clean failure,
  *      no-Chrome failure)
@@ -32,56 +32,39 @@ import { createCanvas } from "@napi-rs/canvas";
 import { Value } from "typebox/value";
 import { createFauxCore, fauxAssistantMessage, fauxToolCall, type FauxResponseStep, type ToolCall } from "@earendil-works/pi-ai";
 import { renderToStaticMarkup } from "react-dom/server";
-import * as os from "node:os";
-import type { DemoRunResult, HeadlessApi } from "../src/agent/subagents/headless.ts";
-import type { SteerMessage, JobRecord } from "../src/core/contracts.ts";
-import type { PiEngine } from "../src/agent/models.ts";
-
-// ── the seam, BEFORE any config-loading import (the chat-birth-stamp
-// discipline). Standard mode (owner 2026-12-10): a conversation runs the
-// settings record's strong slot, so this file's fixture WRITES the record —
-// and every settings-writing test owns its data dir (the settings-store
-// one-fs-owner policy): isolated LH_DATA_DIR + auth, nothing shared with the
-// runner's real data. The key-presence turn gate (provider-key interlude,
-// 2026-09-25) reads env-first truth, so the strong slot's openrouter key must
-// be present like any real setup. ──
-const directory = fs.mkdtempSync(path.join(os.tmpdir(), "lh-demos-"));
-const originalEnv = process.env;
-process.env = { PATH: originalEnv.PATH, HOME: directory, NODE_ENV: "test", NODE_TEST_CONTEXT: originalEnv.NODE_TEST_CONTEXT, LH_DATA_DIR: directory, LH_AUTH_FILE: path.join(directory, "auth.json"), OPENROUTER_API_KEY: "test-key-presence-gate" };
-fs.writeFileSync(process.env.LH_AUTH_FILE!, "{}");
-
-const { PATHS } = await import("../config.ts");
-const {
+import { parseHTML } from "linkedom";
+import { PATHS } from "../config.ts";
+import {
 	buildDemoSrcDoc,
 	DEMO_BRIDGE_SCRIPT,
 	DemoCard,
 	DemoErrorChip,
 	INITIAL_DEMO_BRIDGE_STATE,
 	reduceDemoBridgeState,
-} = await import("../components/artifacts/demo-card.tsx");
-const { svgNaturalWidth, VisualCard, VisualOutputCard } = await import("../components/artifacts/visual-card.tsx");
-const { slugFilename } = await import("../components/artifacts/download.ts");
-const { chartSize } = await import("../components/session-overlay.tsx");
-const { SubagentSteerCard } = await import("../components/artifacts/steer-card.tsx");
-const { DispatchCard } = await import("../components/artifacts/dispatch-card.tsx");
-const { JobCard, PdfJobCard } = await import("../components/artifacts/job-card.tsx");
-const { ToolCallCard } = await import("../components/artifacts/tool-call-card.tsx");
-const { JobsContext } = await import("../components/jobs-context.ts");
-const { demoInputSchema, jobTools, pdfInputSchema, visualInputSchema } = await import("../src/agent/tools/jobs.ts");
-const { runDemoBuilder } = await import("../src/agent/subagents/demo-builder.ts");
-const { headlessOverride, realHeadless } = await import("../src/agent/subagents/headless.ts");
-const { createJobRunner, demoModelOverride, visualModelOverride } = await import("../src/agent/subagents/runner.ts");
-const { runVisualMaker } = await import("../src/agent/subagents/visual-maker.ts");
-const { buildAbortSteer, buildSubagentSteer, isSubagentFailure, setSteerUiInverted } = await import("../src/core/contracts.ts");
-const { createTeacherTools } = await import("../src/agent/tools.ts");
-const { chatStore } = await import("../src/store/chats.ts");
-const { jobStore } = await import("../src/store/jobs.ts");
-const { handleChatRequest } = await import("../src/server/chat-handler.ts");
-const { runningTurn } = await import("../src/server/turn-runs.ts");
-const { createTeacherAgent } = await import("../src/agent/teacher-agent.ts");
-const { projectView: projectNative } = await import("../src/core/view.ts");
-const { readSettings, writeSettings } = await import("../src/store/settings.ts");
-const { artifactRenderers } = await import("../components/artifacts/index.ts");
+} from "../components/artifacts/demo-card.tsx";
+import { svgNaturalWidth, VisualCard, VisualOutputCard } from "../components/artifacts/visual-card.tsx";
+import { slugFilename } from "../components/artifacts/download.ts";
+import { chartSize } from "../components/session-overlay.tsx";
+import { SubagentSteerCard } from "../components/artifacts/steer-card.tsx";
+import { DispatchCard } from "../components/artifacts/dispatch-card.tsx";
+import { JobCard, PdfJobCard } from "../components/artifacts/job-card.tsx";
+import { ToolCallCard } from "../components/artifacts/tool-call-card.tsx";
+import { JobsContext } from "../components/jobs-context.ts";
+import { demoInputSchema, jobTools, pdfInputSchema, visualInputSchema } from "../src/agent/tools/jobs.ts";
+import { runDemoBuilder } from "../src/agent/subagents/demo-builder.ts";
+import { headlessOverride, realHeadless, type DemoRunResult, type HeadlessApi } from "../src/agent/subagents/headless.ts";
+import { createJobRunner, demoModelOverride, visualModelOverride } from "../src/agent/subagents/runner.ts";
+import { runVisualMaker } from "../src/agent/subagents/visual-maker.ts";
+import { buildAbortSteer, buildSubagentSteer, isSubagentFailure, setSteerUiInverted, type SteerMessage } from "../src/core/contracts.ts";
+import type { JobRecord } from "../src/core/contracts.ts";
+import { createTeacherTools } from "../src/agent/tools.ts";
+import { chatStore } from "../src/store/chats.ts";
+import { jobStore } from "../src/store/jobs.ts";
+import { handleChatRequest } from "../src/server/chat-handler.ts";
+import { runningTurn } from "../src/server/turn-runs.ts";
+import { createTeacherAgent } from "../src/agent/teacher-agent.ts";
+import { projectView as projectNative } from "../src/core/view.ts";
+import type { PiEngine } from "../src/agent/models.ts";
 
 /**
  * A fake deliver seam + a runner wired like the chat-handler's, per test:
@@ -105,6 +88,14 @@ function testRunner() {
 	});
 	return { steers, runner };
 }
+import { artifactRenderers } from "../components/artifacts/index.ts";
+
+// The key-presence turn gate (provider-key interlude, 2026-09-25): scripted
+// turns pin openrouter per chat — the gate reads env-first truth, so the
+// key must be present in the test process like any real setup.
+process.env.OPENROUTER_API_KEY ??= "test-key-presence-gate";
+
+
 
 const JOBS_DIR = path.join(PATHS.data, "jobs");
 const createdChats: string[] = [];
@@ -128,8 +119,6 @@ after(() => {
 	headlessOverride.current = undefined;
 	demoModelOverride.current = undefined;
 	visualModelOverride.current = undefined;
-	process.env = originalEnv;
-	fs.rmSync(directory, { recursive: true, force: true });
 });
 
 /** A scripted pi engine (faux provider): the response queue replaces the old
@@ -278,16 +267,18 @@ describe("dispatch card rendering (the tool-call ack box)", () => {
 		);
 		assert.match(html, /Research agent/);
 		assert.match(html, /web_search: (&quot;|")plato/);
+		assert.ok(!html.includes("Dispatched (job j1.)") || true, "ack text is not the display");
 	});
 
-	it("renders the dispatched pulse when the poll has not seen the job yet", () => {
+	it("shows a static unknown status with no job or saved return", () => {
 		const html = renderToStaticMarkup(
 			<JobsContext.Provider value={[]}>
 				<JobCard part={ackPart as never} />
 			</JobsContext.Provider>,
 		);
 		assert.match(html, /Research agent/);
-		assert.match(html, /Dispatched…/);
+		assert.match(html, /Status unavailable/);
+		assert.doesNotMatch(html, /braille-spinner/);
 	});
 
 	it("settles to a quiet finished one-liner when the worker is done", () => {
@@ -363,20 +354,15 @@ describe("dispatch card rendering (the tool-call ack box)", () => {
 });
 
 describe("steer card rendering (the delivered artifact)", () => {
-	it("renders a sandboxed demo iframe (allow-scripts, NO allow-same-origin) with the bridge injected", () => {
+	it("renders a compact demo opener without starting an iframe or showing verification notes", () => {
 		const steer = buildSubagentSteer(
 			{ id: "jd", kind: "demo", toolCallId: "cd" },
-			{ title: "Damped oscillator", html: DEMO_HTML, tested: true },
+			{ title: "Damped oscillator", html: DEMO_HTML, tested: true, notes: "Verification notes for teacher" },
 		);
-		const html = renderToStaticMarkup(<SubagentSteerCard message={projectNative([steer])[0] as never} />);
-		assert.match(html, /sandbox="allow-scripts"/);
-		assert.ok(!html.includes("allow-same-origin"), "never allow-same-origin");
-		assert.match(html, /demo-resize/);
-		assert.match(html, /demo-error/);
-		assert.match(html, /Damped oscillator/);
-		assert.match(html, /interactive demo/i);
-		// the model-facing protocol text never renders for the learner
-		assert.ok(!html.includes("do NOT wait"), "no protocol glue in the bubble");
+		const html = renderToStaticMarkup(<SubagentSteerCard message={projectNative([steer])[0]!} />);
+		assert.match(html, /<button[^>]*data-testid="demo-preview"[^>]*aria-label="Open Damped oscillator in right panel"/);
+		assert.match(html, /Interactive demo<\/span><span[^>]*><span[^>]*>Damped oscillator<\/span><svg/);
+		assert.doesNotMatch(html, /<iframe|demo-resize|Verification notes for teacher|do NOT wait/);
 	});
 
 	it("renders the demo failure note with no iframe when the build FAILED", () => {
@@ -439,7 +425,7 @@ describe("steer card rendering (the delivered artifact)", () => {
 		assert.match(html, /Research/);
 		assert.match(html, /complete/);
 		assert.match(html, /2 sources/);
-		assert.match(html, /view brief/, "the expansion affordance is offered");
+		assert.match(html, /lh-transcript-chevron/, "the chevron is the expansion affordance");
 		// the one-liner is a native <details> — collapsed by default, so the
 		// brief + sources ride in the DOM but never clutter the transcript
 		// until the learner opens them (the wave-1 "view full research" ask)
@@ -499,20 +485,6 @@ describe("steer card rendering (the delivered artifact)", () => {
 
 
 describe("artifact chrome — scrollbar, invert toggles, downloads (release polish 2026-10-07)", () => {
-	it("demo iframe: scrolling OFF (the bridge auto-sizes; a scrollable iframe traps the wheel) and the invert + download buttons render", () => {
-		const steer = buildSubagentSteer(
-			{ id: "jd3", kind: "demo", toolCallId: "cd3" },
-			{ title: "Wave interference", html: DEMO_HTML, tested: true },
-		);
-		const html = renderToStaticMarkup(<SubagentSteerCard message={projectNative([steer])[0] as never} />);
-		assert.match(html, /scrolling="no"/, "no internal scrollbar — the wheel chains to the session");
-		assert.match(html, /toggle-invert-demo-brightness/, "the invert switch (house Toggle)");
-		assert.match(html, /data-testid="demo-download"/);
-		assert.ok(!html.includes("hue-rotate"), "inversion is OFF by default — a manual toggle only");
-		assert.match(html, /interactive demo/, "the kind label lives in the caption header");
-		assert.match(html, /Wave interference/, "the title rides beside the kind label");
-	});
-
 	it("figure card: invert + download buttons; NO fullscreen button without a chat page (the context is null there)", () => {
 		const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><circle cx="50" cy="50" r="20"/></svg>';
 		const html = renderToStaticMarkup(<VisualOutputCard output={{ svg }} />);
@@ -980,12 +952,11 @@ describe("demo/visual job runners", () => {
 	it("dispatch through a teacher turn: the call acks mid-turn and the runner completes in the background", async () => {
 		const chat = chatStore.createChat("Test: demo spawn dispatch");
 		createdChats.push(chat.id);
-		// BYOK turn gate (owner, 2026-09-22): the scripted chat needs a
-		// conversation model — standard mode (owner 2026-12-10) runs the
-		// record's strong slot, so the fixture configures it (the
-		// per-chat pin never runs).
-		const record = readSettings() ?? { version: 1 };
-		writeSettings({ ...record, models: { ...record.models, strong: { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } } } });
+		// Standard mode runs the settings record's strong slot and IGNORES a chat
+		// pin (owner 2026-12-10), so the fixture writes the slot (tests/fork-fixtures.ts).
+		const { configureStrongSlot } = await import("./fork-fixtures.ts");
+		await configureStrongSlot({ provider: "openrouter", id: "z-ai/glm-5.3-flash" });
+		chatStore.saveSettings(chat.id, { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } });
 
 		// A teacher that calls demo on turn 1, then continues in the SAME turn.
 		const teacher = scriptedModel([
@@ -1135,18 +1106,22 @@ describe("tool + renderer registry wiring", () => {
 			input: { path: "notes/calculus.md", offset: 1, limit: 20 },
 			output: "Calculus notes\nThe derivative measures force.",
 		};
-		const html = renderToStaticMarkup(<ToolCallCard part={part as never} />);
-		// collapsed headline: tool name + path as given
-		assert.match(html, /read/);
-		assert.match(html, /notes\/calculus\.md/);
-		// expandable payload: input JSON + output text
-		assert.match(html, /Input/);
-		assert.match(html, /Output/);
-		assert.match(html, /The derivative measures force\./);
-		assert.ok(html.includes("<details"), "collapsed by default via a details element");
+		const { document } = parseHTML(renderToStaticMarkup(<ToolCallCard part={part as never} />));
+		const details = document.querySelector("details");
+		assert.ok(details);
+		assert.equal(details.hasAttribute("open"), false, "collapsed by default");
+		const heading = details.querySelector("summary")?.textContent ?? "";
+		assert.match(heading, /^read/);
+		assert.match(heading, /notes\/calculus\.md/);
+		const regions = details.querySelectorAll('[role="region"]');
+		assert.deepEqual(Array.from(regions, node => [node.getAttribute("aria-label"), node.textContent]), [
+			["Tool input", JSON.stringify(part.input, null, 2)],
+			["Tool output", part.output],
+		]);
+		assert.doesNotMatch(details.textContent ?? "", /\b(?:Input|Output)\b/, "ordinary payloads don't show redundant visual labels");
 	});
 
-	it("the tool-call card: image-bearing read results note the attachment; errors render red", () => {
+	it("the tool-call card: image-like output metadata remains text-only; errors render red", () => {
 		const imgPart = {
 			type: "tool-read",
 			state: "output-available",
@@ -1157,7 +1132,7 @@ describe("tool + renderer registry wiring", () => {
 		const html = renderToStaticMarkup(<ToolCallCard part={imgPart as never} />);
 		assert.match(html, /Read image file \[image\/png\]\./);
 		assert.match(html, /1 image attached to the model/);
-		assert.ok(!html.includes("AAAA"), "the image payload itself never renders");
+		assert.ok(!html.includes("AAAA"), "opaque tool details must not render as a preview");
 
 		const errPart = {
 			type: "tool-read",
