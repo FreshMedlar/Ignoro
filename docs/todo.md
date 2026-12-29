@@ -260,3 +260,334 @@ Still owed (not chosen, so not invented):
 - **`getOutline()` is empty on this book** (an Internet Archive scan), so the
   catalogue falls back to per-page first lines. Nothing to fix; the readout says
   so instead of pretending there is a table of contents.
+
+## 5. Fork audit against upstream v0.9.3 — owner review required
+
+Read-only audit of `upstream/main` / `v0.9.3` at
+`0f4252e283bce5b37b1f91fe8e6f505287e307d5` against fork HEAD
+`b8f262e26bb2583b0264c41b4809374d6c4cebf1`: **339 files**, **+10,426 / −11,215**,
+**120 commits**. Six specialist reviews covered auth, tools, state, desktop, UI
+and the full diff; the strongest findings were independently reproduced with
+temporary directories and synthetic paths.
+
+**No fixes have been authorized or applied.** Items below are audit findings,
+not implementation decisions. Sections 3 and 4 already record related owner
+decisions and PDF work; this section preserves those distinctions rather than
+silently choosing a behavior.
+
+### 5.1 Highest-priority confirmed findings
+
+- [ ] **A1 — Previous-product credentials are no longer protected from agent
+  file reads (High).** `electron/main.cjs:50-69` moves the profile to Ignoro,
+  while `src/agent/tools/fs-shared.ts:105-127` protects only the current
+  `AUTH_FILE` and its sibling subscription credentials.
+  `src/agent/tools/read.ts:125-128` returns resolved file contents to the model.
+  A synthetic check returned `true` for the current Ignoro
+  `auth.json` / `chatgpt-credentials.json` / `github-copilot-credentials.json` /
+  `xai-credentials.json`, and `false` for the corresponding previous-profile
+  paths. If the documented old profile exists and file access permits the path,
+  a prompt-injected agent can request its old credentials. **The real previous
+  profile was not accessed.** Exploitation is conditional on profile existence,
+  file-access settings and a malicious/erroneous tool call; the denial
+  regression itself is confirmed.
+
+- [ ] **A2 — Standard mode fails open to direct external providers before
+  Ignoro sign-in (High).** `src/core/model-policy.ts:155-194` retains stored
+  slots when no model is servable and returns the base record when nothing
+  resolves. `src/server/chat-handler.ts:377-405` checks only provider-key
+  presence; there is no standard-mode `ignoro`-only allowlist. Using the real
+  catalog model `openrouter:z-ai/glm-5.3-flash`, a synthetic OpenRouter key and
+  no Ignoro key/policy, `piEngineForSpec` constructed an OpenRouter engine at
+  `high`, with `ignoroKeyPresent: false` and `openrouterKeyPresent: true`.
+  **No network request was sent.** This proves pre-sign-in external engine
+  construction with a real catalog model and valid credentials, not an actual
+  external dispatch. It contradicts the rule that nothing runs before sign-in
+  and leaves a proxy routing/billing bypass path.
+
+- [ ] **A3 — Sign-in reports success without refreshing or validating the new
+  connection (High).** `src/server/ignoro-auth.ts:89-110` saves the token, seeds
+  slots and emits success without a catalog/policy fetch. Only
+  `POST /api/models` refreshes Ignoro state; the client follow-up GET does not
+  (`app/api/models/route.ts:12-31`). In a previously signed-out process, connect
+  made **zero fetches** and immediately resolved the compiled relay at `low`;
+  an explicit refresh then fetched `/models` and `/model-policy` and resolved
+  the stub proxy's `site-model` at `high`. First sign-in and account rotation
+  can therefore use compiled or stale routing until restart/explicit refresh.
+  A second reproduction with a real environment `IGNORO_API_KEY` returned
+  `ok: true`, `liveIsOld: true`, `liveIsNew: false`: the browser token was saved
+  but the old env token remained live because env wins
+  (`src/server/keys.ts:225-236`). That second case is conditional on an
+  env-owned launch configuration; the false success is confirmed.
+
+- [ ] **A4 — Catalog caching and refresh can leave persistent stale model
+  capabilities (High).** Three independent defects exist in
+  `src/server/ignoro-provider.ts`:
+  1. **Cache round-trip mismatch (`:131-159`).** Refresh writes normalized
+     `contextWindow` / `maxTokens` / `input`; startup reads them with the wire
+     parser expecting `context_length` / `max_output_tokens` /
+     `input_modalities`. A two-process reproduction changed
+     `256000 / 4096 / [text,image]` before restart into
+     `128000 / 8192 / [text]` after restart, while the cache JSON retained the
+     correct values.
+  2. **Same-ID updates ignored (`:224-227`).** The fingerprint contains only
+     credential, base URL and model IDs, omitting names, limits, reasoning,
+     modalities and costs. A second refresh returned `updated` and wrote the
+     new cache while runtime retained the old metadata. The reproduction changed
+     `First name / 1000 / 100 / false / [text]` to
+     `Second name / 2000 / 200 / true / [text,image]` in the cache, while runtime
+     stayed at the First values.
+  3. **Refresh cannot repair the degraded cache.** Because IDs are unchanged,
+     the early return fires. A degraded restart followed by a successful
+     same-ID refresh remained at `128000 / 8192 / [text]`. Restart alone reloads
+     the same bad parser, so it does not repair the round-trip mismatch.
+
+  Refreshes also have no generation check or serialization (`:185-211` and
+  `src/server/model-policy.ts:53-80`). In a deferred-response reproduction, the
+  newer request finished first; the older request finished last and replaced
+  runtime and cache with the older catalog. Boot plus explicit POST can overlap.
+
+- [ ] **A5 — Server reasoning policy is systematically overridden at chat
+  creation (High under the stated owner rule).**
+  `app/api/chats/route.ts:37-43` stamps new chats from the RAW strong slot;
+  `src/core/settings-resolution.ts:152-159` ignores the chat model in standard
+  mode but still prefers `chat.thinkingLevel` over the policy-overlaid level.
+  A full route reproduction with raw slot `low` and cached policy `high`
+  returned HTTP 200, policy strong `high`, chat stamp `low`, and final resolved
+  conversation `low`. Ordinary chat creation can therefore defeat the site's
+  reasoning choice.
+
+  Related client paths remain unmigrated: hidden Shift+Tab handling and writes
+  remain active at `components/model-picker.tsx:260-297`; only pills/menus are
+  gated. The raw chat pin also feeds the pre-send guard at
+  `components/chat.tsx:879` and context denominator at
+  `components/stats-bar.tsx:114-130`, so a stale pin can block a chat even when
+  the policy model is available or show the wrong context limit. Some tests
+  explicitly expect chat-level precedence and stale-pin blocking. If those
+  exceptions are intentional, they must be reconciled with `AGENTS.md`'s rule
+  that BOTH model and reasoning are the site's decision.
+
+- [ ] **A6 — UNPRICED discovered models are calculated and displayed as zero
+  (High).** Unknown discovered models receive zero rates in
+  `src/server/ignoro-provider.ts:131-145`. `src/server/pricing.ts:13-40`
+  returns numeric zero and `components/usage-format.ts:21-25` renders it as
+  **0 credits**, while the catalog DTO correctly projects `cost: null` /
+  UNPRICED. A cached `subq-savant-1.4` reproduction returned `registered: true`,
+  all-zero `modelCost`, and `callCost: 0`. This directly violates the owner's
+  UNPRICED rule. Upstream's deleted `tests/pricing-native-parity.test.ts`
+  contained the analogous assertion that a dynamic zero-rate placeholder must
+  produce `callCost === null`; the fork deleted that safety net.
+
+### 5.2 Additional confirmed weaknesses
+
+- [ ] **A7 — `npm run debrand` is broken in both relevant directory states
+  (Medium).** In `scripts/rebrand/debrand.mjs:66-98`:
+  - When both `skills/learnharness` and `skills/ignoro` exist, `:85` refuses to
+    rename, leaving the upstream directory behind.
+  - When only `skills/learnharness` exists, rename happens BEFORE
+    `git ls-files`; the index still names old, now-missing paths, so renamed
+    files are skipped during rewriting.
+
+  Both cases were reproduced in disposable Git fixtures. The second printed
+  `[debrand] renamed skills/learnharness → skills/ignoro` followed by
+  `[debrand] nothing to rewrite — already de-branded`, yet the new
+  `skills/ignoro/SKILL.md` still contained `name: learnharness` and
+  `LearnHarness` text.
+
+- [ ] **A8 — Partial PDF catalogues can return blank pages and mark them as
+  read (Medium).** Partial catalogues are persisted and accepted without
+  rebuilding (`src/agent/subagents/pdf-catalogue.ts:140-190`,
+  `src/agent/subagents/pdf-reader.ts:448-456`). Missing pages become
+  `byPage.get(n) ?? ""` (`pdf-catalogue.ts:200-204`), while requested pages are
+  added to `consulted` and `read` regardless (`pdf-reader.ts:283-291`). A
+  three-page partial catalogue containing only page 1 returned a blank page 2
+  for spec `2`, and blank pages 2/3 for `1-3` and `all`. The general summary
+  warns `INDEX INCOMPLETE`, but extraction does not identify missing pages and
+  explicit requests can be recorded as read without text.
+
+  Separately, the researcher web-PDF path still calls full `pdfProbe` +
+  `pdfInfo` triage without `pdfReadingDecision`
+  (`src/agent/tools/pdf-read.ts:127-140`). That parser predates the fork; this
+  is incomplete integration of the fork's mitigation, not a new upstream
+  parser defect.
+
+- [ ] **A9 — Dev and official Debian packages share package identity
+  (Medium).** `electron-builder.dev.yml:8-24` changes product, appId,
+  executable and artifact names, but not the package name derived from
+  `package.json`'s `name: ignoro` field. Existing artifacts inspected read-only
+  both had control `Package: ignoro`. This was an older existing dev artifact,
+  not a fresh HEAD build, but it matches the current builder code path.
+  Installing the dev `.deb` can replace or conflict with the official package
+  instead of providing the documented side-by-side installation.
+
+- [ ] **A10 — A no-key refresh erases the connection-expired explanation
+  (Low/Medium).** No-key refreshes return `unchanged`
+  (`src/server/ignoro-provider.ts:185-188`), and
+  `refreshIgnoroConnection` clears the marker for both `updated` and
+  `unchanged` (`src/server/ignoro-connection.ts:101-112`). Reproduction:
+  `after401: true`, `afterNoKeyRefresh: false`. Sign-in remains reachable; the
+  impact is loss of the intended explanation, not an authentication bypass.
+
+- [ ] **A11 — Standard-mode setup and dormant Antigravity surfaces remain
+  reachable in some builds (Medium/Conditional).**
+  `components/setup-dialog.tsx:521-576` customizes only the keys body; the
+  model/reasoning picker branch has no `standardMode` gate. An incomplete
+  legacy profile with any `keyPresent` can still see model controls and Save.
+  Antigravity is pinned off and its dedicated route is deleted, but
+  dev/unrestricted settings still render its toggle and accept its settings
+  section (`components/settings/keys-section.tsx:640-643`,
+  `src/server/settings-body.ts:118-121,553`); the client can still call the
+  deleted `/api/antigravity`. No provider activation was demonstrated while
+  `antigravityEnabled()` remains pinned `false`.
+
+- [ ] **A12 — The bearer token is placed in the callback URL (Medium hardening
+  concern).** `app/api/auth/ignoro/callback/route.ts:52-54` reads the long-lived
+  token from the query string, leaving it in browser history/address bar and
+  potentially history sync. The response lacks `Referrer-Policy` and contains a
+  same-origin `/` link; under the common default policy, that navigation can
+  send the full token-bearing callback URL as `Referer`, exposing it to app or
+  proxy logs. Actual log exposure is configuration-dependent; no third-party
+  leak or auth bypass was found.
+
+- [ ] **A13 — A settings read failure can be treated as first run and
+  overwritten (Conditional).** `src/server/app-boot.ts:42-55` defines
+  `firstRun` as `record === null`; `src/store/settings.ts:100-127` returns
+  `null` for absent AND corrupt/unreadable settings;
+  `app/api/settings/[section]/route.ts:72` substitutes `{version: 1}`. If a
+  transient read failure is followed by a successful language-gate write, the
+  old record can be replaced by a minimal repaired record, losing other
+  preferences. The write deliberately installs a restricted file-access policy
+  but does not preserve the unreadable record. No actual data loss was induced.
+
+- [ ] **A14 — The plan CSS selector has no matching emitter (Low).**
+  `app/globals.css:919` targets `svg[data-plan-svg]`, but the visible diagram at
+  `components/plan-block.tsx:374-388` emits no `data-plan-svg`; only the probe
+  has `data-plan-probe`. The fork replaced the old English-aria selector
+  without adding the attribute. The visible plan loses
+  `text-rendering: geometricPrecision`, potentially reintroducing label
+  measurement/overlap problems. This is a static mismatch; no visual measurement
+  was performed.
+
+### 5.3 Owner decisions and documented latent issues
+
+- [ ] **Decide the `query_sessions` default.** Fork comments and
+  `docs/i18n-todo.md` say off until enabled, but the UI uses `?? true`
+  (`components/settings/agent-section.tsx:913-923`),
+  `TOOL_DEFAULT_ENABLED` contains only `demo: false`
+  (`src/core/pending.ts:104-125`), and the agent enables memory when the toggle
+  is not `false` (`src/agent/teacher-agent.ts:326-335`). Tests pin
+  enabled-when-unset. If off was intended, this is a privacy-sensitive default
+  bug; if on was intended, the fork documentation is wrong.
+
+- [ ] **Decide whether unnamed background-role overrides may survive policy.**
+  Roles are flattened before overlay and only explicitly named roles are
+  replaced (`src/core/model-policy.ts:176-189`), so even slot-derived roles can
+  retain stale models/reasoning. This is already documented in section 3;
+  today's live policy names every role, making the case latent rather than a
+  newly discovered active route.
+
+- [ ] **Decide the side-question policy path.**
+  `src/server/side-chat.ts:85,416-424` still resolves from raw settings rather
+  than `effectiveSettings()`, allowing stale direct-provider routing. Section 3
+  already records this as a separate conversation-side decision.
+
+- [ ] **Harden proxy URL policy if desired.** Arbitrary non-loopback HTTP is
+  accepted for `IGNORO_API_BASE_URL`; bearer tokens would be sent cleartext.
+  Loopback HTTP is an intentional dev configuration, so this is conditional
+  hardening, not a demonstrated default exposure.
+
+- [ ] **Record whether plain-triple updater migration matters.** Semver ranks
+  `0.9.3-ignoro.2` below plain `0.9.3`, and `allowDowngrade` is false, so a
+  plain-`0.9.3` client would reject the suffixed update. No current Ignoro
+  release is a plain triple and cross-product in-place migration is already
+  unsupported; this is not a demonstrated current-user regression. The existing
+  `0.8.0-ignoro.4` → `0.9.3-ignoro.2` path is semver-newer and is not affected.
+
+- [ ] **Keep the documented mid-turn 401 limitation visible.** Recovery remains
+  limited to boot/catalog refresh, as section 2a records; it was not counted as
+  a newly discovered issue.
+
+- [ ] **Review the remaining connect-state hardening notes.** Pending connect
+  states store expiry but not the initiating origin; normal routes have desktop
+  capability/same-origin gates, and no exploit was confirmed.
+  `completeIgnoroConnect` also consumes state before token validation, which is
+  an availability/UX concern only in the audit.
+
+- [ ] **Reconcile external/BYOK usage display if fail-open routing is retained.**
+  External usage is globally displayed using Ignoro's `CREDITS_PER_USD`, which
+  can be misleading in dev or fail-open external routing. Standard-mode owner
+  documentation says wallet credits are global, so this is a conditional
+  inconsistency rather than a newly chosen behavior.
+
+### 5.4 Test and generated-file hygiene
+
+- [ ] **Fix the reasoning test fixtures.** `tests/fork-fixtures.ts:65-68` and
+  `tests/side-chat-delivery.test.ts:49-52` write `reasoning` instead of
+  `thinkingLevel`; sanitization silently drops it, so tests intending to pin
+  reasoning can give false confidence.
+
+- [ ] **Review deleted safety coverage from commit `52f44487`.** It deleted
+  `tests/pricing-native-parity.test.ts` (64 lines, including tier boundaries and
+  the zero-placeholder guard), `tests/context-usage.test.ts` (88 lines), and
+  twelve Antigravity test files. `tests/community-plugin-catalog.test.ts` lost
+  1,337 lines, including staged rollback, crash recovery, symlink/partial
+  publication and update-race coverage while much of the machinery remains.
+  `tests/startup-messages.test.ts` lost version-gating cases while version
+  gating remains implemented. These are coverage findings, not proof of current
+  exploits.
+
+- [ ] **Remove/ignore the tracked Python bytecode.**
+  `tests/skills/__pycache__/test_data_helpers.cpython-310.pyc` is tracked (added
+  in `90aa173c`), and `.gitignore` lacks `pyc`/`__pycache__`. On this machine's
+  Python 3.10.8 its header timestamp `1796640835` and size `8729` exactly match
+  the source, so it is a valid cache Python may load. It was NOT executed or
+  decoded during the audit.
+
+- [ ] **Regenerate local plugin SDK state before relying on it.** Fresh plugin
+  API generation matched tracked `docs/plugin-api`, but all five ignored local
+  `.sdk` copies differed from fresh output. This is a local
+  generated-state/reproducibility issue, not proof that stale SDK files shipped.
+
+### 5.5 Upstream-inherited issues and negative results
+
+- **Inherited, not fork-introduced:** the PDF `specNumbers` defect for the `all`
+  sentinel is byte-identical upstream: `Infinity` becomes `NaN`, and the render
+  cap turns the all-pages request into only the cap page.
+- **Already documented:** section 4's whole-file open memory, reader
+  iteration/wall clock and cache eviction remain known work; they were not
+  recounted as new findings. Unsigned macOS builds, disabled install-on-quit,
+  the empty community feed and documented localization debt are owner decisions.
+- **No new runtime LearnHarness telemetry endpoint was found.** No community
+  feed is configured; the catalog refuses before fetching. Licence attribution,
+  developer docs, history and retained lowercase identifiers are documented
+  exceptions, not leaks.
+- **No auth callback matcher bypass was found.** The exact exemption was tested
+  against dot segments, encoded slashes, double encoding and extra path
+  components.
+- **Desktop hardening remains intact in the reviewed paths.**
+  `contextIsolation`/`sandbox`/`nodeIntegration` hardening remains, and the
+  updater dev gate works for a correctly stamped Ignoro Dev build.
+
+### 5.6 Audit verification and limits
+
+- [x] Full `npm test` completed with exit 0: **6,688 tests, 772 suites, 6,684
+  passed, 0 failed, 0 cancelled, 4 skipped, 0 todo**; duration
+  `143395.048005 ms`. Typecheck and lint also exited 0. Focused policy/auth
+  tests passed 55/55. `git diff --check upstream/main..HEAD` was clean before
+  this documentation edit.
+- [x] The working tree was clean before this documentation edit. No source
+  files were changed during the audit.
+- [x] No real proxy was contacted, no external inference request was sent, and
+  no production build/package, Electron launch or dev server was started. The
+  original LearnHarness installation and its data were not accessed or modified;
+  `ignoro-billing` was untouched.
+- [x] Existing `.deb` artifacts were inspected only for package metadata; they
+  were not treated as proof of a fresh HEAD build.
+- [ ] **Remaining verification limits:** no live penetration test, visual or
+  keyboard click-through, or real previous-profile read was performed. Keyboard
+  and CSS findings are static unless a reproduction is explicitly described.
+  Mapping all 339 changed files and running six specialist reviews is not proof
+  that every upstream-inherited line is safe. Some child reviews were static or
+  had shell access denied; the main session independently reproduced the
+  strongest findings with temporary directories and synthetic paths. The green
+  suite does not disprove these findings; several tests miss the relevant path
+  or explicitly pin the contradictory behavior.
