@@ -294,19 +294,29 @@ silently choosing a behavior.
 
 ### 5.1 Highest-priority confirmed findings
 
-- [ ] **A1 — Previous-product credentials are no longer protected from agent
-  file reads (High).** `electron/main.cjs:50-69` moves the profile to Ignoro,
-  while `src/agent/tools/fs-shared.ts:105-127` protects only the current
+- [x] **A1 — Previous-product credentials are no longer protected from agent
+  file reads (High) — FIXED in `0eda52d5` (2026-12-29).** `electron/main.cjs:50-69` moved the profile to Ignoro,
+  while `src/agent/tools/fs-shared.ts:105-127` protected only the current
   `AUTH_FILE` and its sibling subscription credentials.
   `src/agent/tools/read.ts:125-128` returns resolved file contents to the model.
   A synthetic check returned `true` for the current Ignoro
   `auth.json` / `chatgpt-credentials.json` / `github-copilot-credentials.json` /
   `xai-credentials.json`, and `false` for the corresponding previous-profile
   paths. If the documented old profile exists and file access permits the path,
-  a prompt-injected agent can request its old credentials. **The real previous
-  profile was not accessed.** Exploitation is conditional on profile existence,
+  a prompt-injected agent could request its old credentials. **The real previous
+  profile was not accessed.** Exploitation was conditional on profile existence,
   file-access settings and a malicious/erroneous tool call; the denial
-  regression itself is confirmed.
+  regression itself was confirmed.
+  **Fix (owner decision 2026-12-29):** the previous product's whole profile tree
+  is now denied to every agent file tool (read/ls/find/grep, explicit paths and
+  walks) via `LEGACY_PROFILE_PATHS` in `src/agent/tools/legacy-profile.ts`
+  (`.config/LearnHarness`, `Library/Application Support/LearnHarness`,
+  `AppData/Roaming/LearnHarness`), spread into `SENSITIVE_HOME_PATHS`. The
+  strings must keep the upstream spelling (they name the on-disk directory), so
+  that file and `tests/source-access.test.ts` are on the debrand pass's SKIP
+  list with reasons — verified `npm run debrand` reports nothing to rewrite.
+  Tests: pinned location array extended plus an explicit A1 case (auth.json and
+  browser Cookies denied, lookalike siblings readable).
 
 - [x] **A3 — Sign-in reports success without refreshing or validating the new
   connection (High) — FIXED in `090f0f7f` (2026-12-29).** `src/server/ignoro-auth.ts:89-110` saved the token, seeded

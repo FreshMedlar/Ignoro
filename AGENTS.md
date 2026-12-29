@@ -164,8 +164,11 @@ directory, not its `.desktop` entry. Do not launch it to test Ignoro, do not
 treat it as a source of Ignoro records, settings or behavior, and do not repoint
 its menu entry at an Ignoro build unless the human explicitly asks for that.
 Reading its data is out of scope for work here; if a diagnosis ever requires it,
-ask first. Its existence tells you nothing about what Ignoro does or where
-Ignoro stores data — that is documented under *Data locations* below.
+ask first. The app's own agent file tools deny that tree as well (audit A1 fix,
+2026-12-29 — `src/agent/tools/legacy-profile.ts`, on the debrand SKIP list so
+the upstream spelling survives). Its existence tells you nothing about what
+Ignoro does or where Ignoro stores data — that is documented under *Data
+locations* below.
 
 # Upstream merges (sync reopened, owner decision 2026-12-22)
 
