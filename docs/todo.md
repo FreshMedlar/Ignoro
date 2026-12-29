@@ -5,19 +5,21 @@ The single list of what is left. The per-release procedure is
 remaining Italian click-through are [i18n-todo.md](i18n-todo.md); process rules
 are `AGENTS.md`.
 
-State: **the 0.9.3 merge is on `main`; the release is not cut yet.**
-`v0.8.0-ignoro.4` is still the published release (2026-12-12 14:19 UTC, 11
-assets, macOS unsigned, marked Latest) and the site's three page files and its
-live `/download` point at it. `v0.8.0-ignoro.5` exists only as an **unpublished
-draft** (run from 2026-12-22 16:02 UTC, mac job short of arm64 runners) — it
-never shipped and is superseded.
+State: **`v0.9.3-ignoro.2` is the published release** (2026-12-29 21:33 UTC,
+11 assets, macOS unsigned, marked Latest) and the site's three page files and
+its live `/download` point at it (ignoro-billing `c44de98`, deployed
+2026-12-29 ~21:35 UTC outside the 03:00 window at the owner's explicit
+request, verified live). `v0.8.0-ignoro.4` (2026-12-12) is superseded.
+`v0.8.0-ignoro.5` exists only as an **unpublished draft** (run from
+2026-12-22 16:02 UTC, mac job short of arm64 runners) — it never shipped and
+is superseded.
 
 `main` carries the upstream **0.9.0–0.9.3** merge on the `0.9.3` triple (97
 upstream commits, typecheck/lint/`npm test` green: 6688 tests, 4 skipped, 0
 failing). The sync is open again — see `AGENTS.md` → *Upstream merges*.
 
-**Release in flight: `v0.9.3-ignoro.2`** (run from 2026-12-22 19:10 UTC), which
-supersedes the `.5` draft. `0.9.3-ignoro.1` was tagged and then deleted before
+**Shipped: `v0.9.3-ignoro.2`** (Desktop release run from 2026-12-22 19:10 UTC,
+fully green; published 2026-12-29 21:33 UTC), which supersedes the `.5` draft. `0.9.3-ignoro.1` was tagged and then deleted before
 shipping: every packaging job died in `node scripts/build-server.mjs` with
 `REFUSING: … unexpected repository entry: tests`, because the 0.9.3 trace
 dragged three `tests/fixtures/` JSONs into the standalone root. Fixed in
@@ -34,10 +36,10 @@ on `172b9518`). `Typecheck, tests, lint`, `Standalone (linux-x64)` and
 `Standalone (windows-x64)` are green on every one of those runs, which is what
 marks it as capacity per runbook §4: restart only the mac job
 (`gh run rerun <run-id> -R FreshMedlar/Ignoro --job <mac-job-id>`), never
-re-tag. The release run itself is unaffected — the `Desktop release` run for
-`v0.9.3-ignoro.2` (`51145433590`) is fully green, all six jobs including
-`Package (mac-arm64)` and `Verify draft release`, and the draft holds 11
-assets. These red runs are not the 2026-12-22 18:31 UTC failures above: those
+re-tag. The release run itself was unaffected — the `Desktop release` run for
+`v0.9.3-ignoro.2` (`51145433590`) was fully green, all six jobs including
+`Package (mac-arm64)` and `Verify draft release`, and the draft held 11 assets
+before publication on 2026-12-29. These red runs are not the 2026-12-22 18:31 UTC failures above: those
 were the real `tests/`-in-payload bug, already fixed.
 
 
