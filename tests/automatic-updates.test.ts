@@ -330,6 +330,38 @@ describe("startup, timer, trusted IPC and menu wiring", () => {
 		assert.deepEqual(f.order, ["SIGTERM", "install"], "closing the window revokes its membership");
 	});
 
+	it("focus-window IPC brings only a trusted owned window forward (auto-return after sign-in)", async () => {
+		const f = fixture(); await f.run("main()");
+		const win = f.windows[0]!;
+		const sender = win.webContents;
+		const focus = f.listeners.get("lh:focus-window")!;
+		const foreign = f.window().webContents; // Same URL, but not registered by createWindow.
+		const ownUrl = sender.mainFrame.url;
+		// Untrusted senders are dropped without touching any window.
+		for (const bad of [
+			{ sender: {}, senderFrame: sender.mainFrame },
+			{ sender, senderFrame: { url: ownUrl } },
+			{ sender, senderFrame: undefined },
+			{ sender: foreign, senderFrame: foreign.mainFrame },
+		]) focus(bad);
+		sender.mainFrame.url = "https://untrusted.invalid/";
+		focus({ sender, senderFrame: sender.mainFrame });
+		assert.equal(win.focused, false);
+		assert.equal(f.windows[1]!.focused, false);
+		// A trusted sender at the exact app origin: a minimized window is
+		// restored, then shown and focused.
+		sender.mainFrame.url = ownUrl;
+		win.minimized = true;
+		focus({ sender, senderFrame: sender.mainFrame });
+		assert.equal(win.minimized, false, "restored from minimized");
+		assert.equal(win.focused, true);
+		// Closing the window revokes its membership, like the update channels.
+		win.emit("closed");
+		win.focused = false;
+		focus({ sender, senderFrame: sender.mainFrame });
+		assert.equal(win.focused, false, "a closed window is no longer trusted");
+	});
+
 	it("menu restores/focuses a minimized window, opens General, and manually checks while OFF", async () => {
 		const f = fixture(); f.setSettings({ general: { autoUpdate: false } }); await f.run("main()");
 		const win = f.windows[0]!; win.webContents.loading = false; win.minimized = true;

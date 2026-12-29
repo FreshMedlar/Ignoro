@@ -127,6 +127,10 @@ export function ServerEventsProvider({ children, connect }: { children: ReactNod
 		const off = hub.subscribe("ignoro-connected", () => {
 			notifySettingsSaved("keys");
 			notifySettingsSaved("models");
+			// Auto-return after sign-in (UX suggestion, owner 2026-12-29): the
+			// connect completes in the user's browser, so bring the app window
+			// forward. Optional chaining — a no-op in plain web mode (no bridge).
+			window.lh?.focusWindow?.();
 		});
 		// The mirror image: the proxy refused the stored token and the server
 		// cleared it, so every key/model surface must re-read — that is what

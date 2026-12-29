@@ -92,6 +92,8 @@ declare global {
 			subscriptions?: NativeSubscriptionControlBridge;
 			/** Optional minimum viewport width in CSS pixels; no argument keeps the sidebar behavior. */
 			expandWindow: (minimumCssWidth?: number) => void;
+			/** Bring the app window forward (auto-return after sign-in, owner 2026-12-29). Absent in web mode. */
+			focusWindow?: () => void;
 			/** Native chrome follows the active theme (theme wave): main sets
 			 *  themeSource and repaints the window background / overlay. */
 			setAppearance?: (a: { mode: ThemeMode; background: string }) => void;

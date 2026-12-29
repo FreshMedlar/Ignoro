@@ -95,6 +95,9 @@ contextBridge.exposeInMainWorld("lh", {
 		},
 	},
 	expandWindow: (minimumCssWidth) => minimumCssWidth === undefined ? ipcRenderer.send("lh:expand-window") : ipcRenderer.send("lh:expand-window", minimumCssWidth),
+	// Auto-return after sign-in (owner 2026-12-29): main brings the window
+	// forward when the renderer reports "ignoro-connected".
+	focusWindow: () => ipcRenderer.send("lh:focus-window"),
 	setAppearance: (a) => ipcRenderer.send("lh:appearance", a),
 	onZoom: (cb) => {
 		const listener = (_event, factor) => cb(factor);

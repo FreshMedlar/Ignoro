@@ -893,6 +893,22 @@ async function main() {
 		nativeTheme.themeSource = themeSourceFor(appearance.mode);
 		for (const win of BrowserWindow.getAllWindows()) applyChrome(win);
 	});
+	// Auto-return after sign-in (UX suggestion, owner 2026-12-29): the connect
+	// completes in the user's browser, so the renderer asks main to bring the
+	// window forward when "ignoro-connected" arrives. Same sender rule as the
+	// update channels; ipcMain.on has no reply channel, so an untrusted request
+	// is dropped and logged. Window membership already ends on "closed", so no
+	// separate isDestroyed check is needed here.
+	ipcMain.on("lh:focus-window", (event) => {
+		const win = BrowserWindow.fromWebContents(event.sender);
+		if (!win || !trustedAppWindows.has(win) || !trustedSender(event, new URL(url).origin, BrowserWindow)) {
+			log("focus-window: ignored request from an untrusted sender");
+			return;
+		}
+		if (win.isMinimized()) win.restore();
+		win.show();
+		win.focus();
+	});
 	reopenWindow = () => { chatgpt?.resume(); subscriptions?.resume(); return createWindow(url); };
 	app.on("activate", () => {
 		if (BrowserWindow.getAllWindows().length === 0) reopenWindow();
