@@ -25,6 +25,21 @@ dragged three `tests/fixtures/` JSONs into the standalone root. Fixed in
 points at. Anything that widens the trace again shows up as that same refusal,
 which is why the guard was not taught to prune `tests`.
 
+**The red `CI` runs on `main` are the arm64 runner queue, not code.** Every
+`CI` run since the `c39dd0d1` fix fails solely because `Standalone (mac-arm64)`
+never acquires a hosted runner — the job ends `cancelled` with the annotation
+`The job was not acquired by Runner of type hosted even after multiple
+attempts` (GitHub capacity constraints; latest run `52610738924`, 2026-12-29,
+on `172b9518`). `Typecheck, tests, lint`, `Standalone (linux-x64)` and
+`Standalone (windows-x64)` are green on every one of those runs, which is what
+marks it as capacity per runbook §4: restart only the mac job
+(`gh run rerun <run-id> -R FreshMedlar/Ignoro --job <mac-job-id>`), never
+re-tag. The release run itself is unaffected — the `Desktop release` run for
+`v0.9.3-ignoro.2` (`51145433590`) is fully green, all six jobs including
+`Package (mac-arm64)` and `Verify draft release`, and the draft holds 11
+assets. These red runs are not the 2026-12-22 18:31 UTC failures above: those
+were the real `tests/`-in-payload bug, already fixed.
+
 
 ## 1. macOS signing + notarization — deferred, nothing to do until the owner decides
 

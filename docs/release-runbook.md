@@ -69,6 +69,11 @@ the tag is not exactly `v` + `package.json` version. The tag triggers the
   Always pass `-R FreshMedlar/Ignoro`: this clone also has the `upstream`
   remote, and bare `gh` commands resolve to it, so an unpinned `gh run`,
   `gh secret` or `gh workflow` command acts on upstream's repo instead of ours.
+- How the arm64 queue failure surfaces: the run is marked **failure** while the
+  mac job itself reads `cancelled`, annotated `The job was not acquired by
+  Runner of type hosted even after multiple attempts`. Read the job list
+  before blaming the code — gates and the other platforms staying green is
+  what identifies it as capacity, not a code problem.
 - For installers without a draft release, the **Desktop build** workflow does
   the same three platform builds, unsigned, artifacts kept 7 days, and never
   publishes:
