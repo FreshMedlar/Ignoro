@@ -638,7 +638,11 @@ an owner decision before implementation.
   preload.cjs, called from the existing `ignoro-connected` subscription in
   server-events.tsx with optional chaining (no-op in web mode). vm test in
   tests/automatic-updates.test.ts covers untrusted senders, minimize-restore,
-  and closed-window revocation.
+  and closed-window revocation. Follow-up `5d666d10`: the two deliberate
+  preload-surface pins (tests/desktop-platform.test.ts,
+  tests/file-path-preload.test.ts) gained the `focusWindow` key — the full
+  suite caught them, targeted re-run 71/71, final full suite 6689 pass /
+  0 fail / 4 skipped.
 
 - [ ] **"Checking connection…" state during connect validation.** Since the A3
   fix (`090f0f7f`), connect awaits the proxy (up to ~20 s worst case). The setup
