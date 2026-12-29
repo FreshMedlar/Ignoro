@@ -308,33 +308,30 @@ silently choosing a behavior.
   file-access settings and a malicious/erroneous tool call; the denial
   regression itself is confirmed.
 
-- [ ] **A2 — Standard mode fails open to direct external providers before
-  Ignoro sign-in (High).** `src/core/model-policy.ts:155-194` retains stored
-  slots when no model is servable and returns the base record when nothing
-  resolves. `src/server/chat-handler.ts:377-405` checks only provider-key
-  presence; there is no standard-mode `ignoro`-only allowlist. Using the real
-  catalog model `openrouter:z-ai/glm-5.3-flash`, a synthetic OpenRouter key and
-  no Ignoro key/policy, `piEngineForSpec` constructed an OpenRouter engine at
-  `high`, with `ignoroKeyPresent: false` and `openrouterKeyPresent: true`.
-  **No network request was sent.** This proves pre-sign-in external engine
-  construction with a real catalog model and valid credentials, not an actual
-  external dispatch. It contradicts the rule that nothing runs before sign-in
-  and leaves a proxy routing/billing bypass path.
-
-- [ ] **A3 — Sign-in reports success without refreshing or validating the new
-  connection (High).** `src/server/ignoro-auth.ts:89-110` saves the token, seeds
-  slots and emits success without a catalog/policy fetch. Only
-  `POST /api/models` refreshes Ignoro state; the client follow-up GET does not
+- [x] **A3 — Sign-in reports success without refreshing or validating the new
+  connection (High) — FIXED in `090f0f7f` (2026-12-29).** `src/server/ignoro-auth.ts:89-110` saved the token, seeded
+  slots and emitted success without a catalog/policy fetch. Only
+  `POST /api/models` refreshed Ignoro state; the client follow-up GET did not
   (`app/api/models/route.ts:12-31`). In a previously signed-out process, connect
   made **zero fetches** and immediately resolved the compiled relay at `low`;
   an explicit refresh then fetched `/models` and `/model-policy` and resolved
   the stub proxy's `site-model` at `high`. First sign-in and account rotation
-  can therefore use compiled or stale routing until restart/explicit refresh.
+  could therefore use compiled or stale routing until restart/explicit refresh.
   A second reproduction with a real environment `IGNORO_API_KEY` returned
   `ok: true`, `liveIsOld: true`, `liveIsNew: false`: the browser token was saved
   but the old env token remained live because env wins
   (`src/server/keys.ts:225-236`). That second case is conditional on an
   env-owned launch configuration; the false success is confirmed.
+  **Fix (owner decisions 2026-12-29):** `completeIgnoroConnect` is now async and
+  awaits `refreshIgnoroConnection()` (which returns its outcome) before emitting
+  success — a 401 runs the existing recovery (key deleted, `ignoro-disconnected`)
+  and returns an error; an unreachable proxy fails the connect with the token
+  kept saved for a retry; success is reported only when the proxy answered. A
+  launch environment that owns `IGNORO_API_KEY` is refused up front with a clear
+  error (env wins at request time, so the browser token could never go live).
+  The callback route awaits the async connect; tests updated in
+  `tests/ignoro-auth.test.ts` (validation fetches asserted; new 401, unreachable,
+  and env-owned cases).
 
 - [ ] **A4 — Catalog caching and refresh can leave persistent stale model
   capabilities (High).** Three independent defects exist in
@@ -485,6 +482,13 @@ silently choosing a behavior.
   was performed.
 
 ### 5.3 Owner decisions and documented latent issues
+
+- **A2 reviewed and dismissed by the owner (2026-12-29).** Not a practical risk
+  for the user base: exploitation requires a valid external provider key already
+  on the machine plus a technical user or a prompt injection, and the repo is
+  public AGPL anyway. Finding removed from §5.1; the ID is retired, not
+  renumbered, so old references stay meaningful. The adjacent §5.3 URL-policy
+  item below was left open on its own merits.
 
 - [ ] **Decide the `query_sessions` default.** Fork comments and
   `docs/i18n-todo.md` say off until enabled, but the UI uses `?? true`

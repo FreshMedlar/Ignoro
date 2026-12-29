@@ -81,7 +81,10 @@ decision, asked at startup:
   proxy's own built-in default list to the same order. Nothing runs before
   sign-in: with no key the `ignoro` provider is not registered at all, so the
   setup screen is the only state and there is no "default model" to be wrong —
-  the seeded slots take effect the moment the connect callback saves the key. The
+  the seeded slots take effect once the connect callback has validated the key
+  against the service (audit A3 fix, 2026-12-29: connect reports success only
+  when the proxy answered; a refused token is deleted, an unreachable proxy
+  fails the connect with the token kept for retry). The
   proxy backs the id up independently: it serves `deepseek-v4-1-flash-1017` only
   from its Mistral pool, so a relay-id request cannot fail over to DeepSeek
   direct even if this app asked for one.
