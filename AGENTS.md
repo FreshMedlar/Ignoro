@@ -8,6 +8,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
+> **Companion repo — read it too:** `~/Projects/ignoro-billing` (billing proxy,
+> accounts, site/download pages). Before any work that touches it — releases,
+> credits, site updates, model policy — read its `AGENTS.md`
+> (`~/Projects/ignoro-billing/AGENTS.md`). Details in *The companion repo* below.
+
 # What this app is
 
 Ignoro is a clone of LearnHarness with the owner's own modifications. It must
