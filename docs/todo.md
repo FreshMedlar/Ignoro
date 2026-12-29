@@ -622,3 +622,39 @@ silently choosing a behavior.
   strongest findings with temporary directories and synthetic paths. The green
   suite does not disprove these findings; several tests miss the relevant path
   or explicitly pin the contradictory behavior.
+
+## 6. UX suggestions (2026-12-29 session) — proposals, not yet owner-decided
+
+Offered after the A1/A3 fixes; none of these is approved work yet — each needs
+an owner decision before implementation.
+
+- [x] **Focus the app window on `ignoro-connected` (auto-return after sign-in)
+  — IMPLEMENTED in `e8c2ba6b` (2026-12-29).** The browser currently ends on a
+  static page telling the user to close the tab and return manually. The event
+  bus already emits `ignoro-connected`; the window could focus itself on it.
+  Small change, first-impression win. **Shipped shape:** new `lh:focus-window`
+  IPC (main.cjs, same sender rule as the update channels; minimized windows are
+  restored, then shown and focused), exposed as `window.lh.focusWindow()` in
+  preload.cjs, called from the existing `ignoro-connected` subscription in
+  server-events.tsx with optional chaining (no-op in web mode). vm test in
+  tests/automatic-updates.test.ts covers untrusted senders, minimize-restore,
+  and closed-window revocation.
+
+- [ ] **"Checking connection…" state during connect validation.** Since the A3
+  fix (`090f0f7f`), connect awaits the proxy (up to ~20 s worst case). The setup
+  dialog could show a verifying state instead of leaving the click unanswered.
+
+- [ ] **Update-banner snooze ("remind me in N days").** After `0.9.3-ignoro.2`,
+  dismissing the banner lasts one window session — it returns every launch
+  (§2b). A snooze keeps the Restart-only install ruling while reducing nagging;
+  §2b floats "a prompt on quit" as the alternative follow-up.
+
+- [ ] **Italian for the browser-facing callback page (and the new A3 errors).**
+  The loopback callback success/failure page is English HTML shown to an
+  Italian audience; the localization ruling excludes server *error strings*, so
+  this needs an explicit owner ruling on scope before any translation.
+
+- [ ] **Isolate the PDF pipeline in a capped sidecar process.** The 103 MiB scan
+  (§4) SIGKILLed the whole server, taking the chat down with it. If §4's options
+  don't already cover it, a memory-capped sidecar means a runaway document can
+  never kill the app.
