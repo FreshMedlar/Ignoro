@@ -94,19 +94,26 @@ export function recoverFromInvalidIgnoroToken(): IgnoroConnectionInvalidation {
 	return invalidation;
 }
 
+/** Outcome of a refresh for callers that must know whether the proxy answered.
+ *  "ok" — the catalog fetch got a usable answer (the token works); "unauthorized" —
+ *  a 401 ran the recovery above; "failed" — the proxy did not answer usably
+ *  (network error, timeout, 5xx). Existing callers ignore the return value. */
+export type IgnoroRefreshResult = "ok" | "unauthorized" | "failed";
+
 /**
  * Refresh the catalog and the policy, and recover once if either says the token
  * is dead. Callers are the boot path and the models route; both used to ignore
  * the outcome, which is how the 401 stayed invisible.
  */
-export async function refreshIgnoroConnection(): Promise<void> {
+export async function refreshIgnoroConnection(): Promise<IgnoroRefreshResult> {
 	const models = await refreshIgnoroModels();
 	const policy = models === "unauthorized" ? models : await refreshModelPolicy();
 	if (models === "unauthorized" || policy === "unauthorized") {
 		recoverFromInvalidIgnoroToken();
-		return;
+		return "unauthorized";
 	}
 	// The catalog fetch is the token check: a body the proxy answered means the
 	// token works, whatever the policy fetch did.
 	if (models === "updated" || models === "unchanged") clearMarker();
+	return models === "failed" ? "failed" : "ok";
 }

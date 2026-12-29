@@ -1,13 +1,15 @@
 /**
  * Browser-redirect authentication flow for the hosted Ignoro billing/token
  * service. Generates one-time CSRF state tokens, receives the loopback callback,
- * persists `IGNORO_API_KEY`, seeds standard-user default model slots, and
- * broadcasts `"ignoro-connected"` over the SSE bus.
+ * persists `IGNORO_API_KEY`, validates it against the service before reporting
+ * success (audit A3, owner decision 2026-12-29), seeds standard-user default
+ * model slots, and broadcasts `"ignoro-connected"` over the SSE bus.
  */
 
 import { randomBytes } from "node:crypto";
 import { emit } from "../core/events.ts";
 import { IGNORO_PROVIDER, resolveIgnoroWebUrl } from "../core/auth-keys.ts";
+import { authEnvRecord } from "../core/auth-env.ts";
 import {
 	CURRENT_SETTINGS_VERSION,
 	MODEL_SLOTS,
@@ -17,6 +19,7 @@ import {
 } from "../core/settings.ts";
 import { readSettings, writeSettings } from "../store/settings.ts";
 import { saveKey } from "./keys.ts";
+import { refreshIgnoroConnection } from "./ignoro-connection.ts";
 
 const CONNECT_TTL_MS = 10 * 60 * 1000;
 const MAX_PENDING_STATES = 50;
@@ -86,10 +89,10 @@ export function beginIgnoroConnect(appOrigin: string): { state: string; authUrl:
 	return { state, authUrl };
 }
 
-export function completeIgnoroConnect(
+export async function completeIgnoroConnect(
 	state: string,
 	token: string,
-): { ok: true } | { ok: false; status: number; error: string } {
+): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
 	const trimmedState = state.trim();
 	const pending = trimmedState ? pendingStates().get(trimmedState) : undefined;
 	if (!pending || pending.expiresAt <= Date.now()) {
@@ -98,9 +101,33 @@ export function completeIgnoroConnect(
 	}
 	pendingStates().delete(trimmedState);
 
+	// A key the launch environment owns can never be replaced from the browser
+	// (env wins at request time), so refusing honestly beats a false success
+	// (owner decision 2026-12-29, audit A3). Packaged apps never set the var.
+	if (authEnvRecord().realEnv.has(IGNORO_PROVIDER.envVar)) {
+		return {
+			ok: false,
+			status: 409,
+			error: `This launch environment owns ${IGNORO_PROVIDER.envVar}. Restart Ignoro without that variable set to sign in with a different account.`,
+		};
+	}
+
 	const saved = saveKey(IGNORO_PROVIDER.envVar, token);
 	if (!saved.ok) {
 		return { ok: false, status: 400, error: saved.error };
+	}
+
+	// Validate before reporting success (owner decision 2026-12-29, audit A3):
+	// the proxy must answer, so "connected" never means "unvalidated".
+	const refreshed = await refreshIgnoroConnection();
+	if (refreshed === "unauthorized") {
+		// The recovery already deleted the key and emitted ignoro-disconnected.
+		return { ok: false, status: 401, error: "The Ignoro service refused this token. Start sign-in again to receive a new one." };
+	}
+	if (refreshed === "failed") {
+		// The token stays saved (owner decision 2026-12-29): the boot-path refresh
+		// validates it on the next launch, and sign-in can be retried now.
+		return { ok: false, status: 502, error: "Could not reach the Ignoro service to validate the token. It has been saved — check your connection and sign in again." };
 	}
 	if (STANDARD_USER_SETTINGS) {
 		ensureStandardIgnoroModels();

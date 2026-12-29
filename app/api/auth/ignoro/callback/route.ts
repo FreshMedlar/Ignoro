@@ -52,7 +52,7 @@ export async function GET(req: Request) {
 	const url = new URL(req.url);
 	const state = url.searchParams.get("state") ?? "";
 	const token = url.searchParams.get("token") ?? "";
-	const result = completeIgnoroConnect(state, token);
+	const result = await completeIgnoroConnect(state, token);
 	if (!result.ok) {
 		return page("Ignoro — Sign-in Failed", "Could not connect Ignoro", result.error, false);
 	}
