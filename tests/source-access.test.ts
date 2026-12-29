@@ -359,11 +359,19 @@ describe("source access: credential case aliases on the fixture filesystem", () 
 
 describe("source access: path spelling", () => {
 	it("covers all donor home locations, case-insensitively and with segment boundaries", () => {
-		const locations = [".claude", ".codex", ".cursor", ".gemini", ".ssh", ".gnupg", ".aws", ".azure", ".config/gcloud", ".kube", ".docker", ".netrc", ".npmrc", ".pypirc", ".git-credentials", "Library/Keychains", "Library/Cookies", "Library/Safari", "Library/Application Support/Google/Chrome", "Library/Application Support/BraveSoftware", "Library/Application Support/Microsoft Edge", "Library/Application Support/Firefox", ".mozilla", ".config/google-chrome", ".config/chromium", ".config/BraveSoftware", ".config/microsoft-edge", "AppData/Local/Google/Chrome", "AppData/Local/BraveSoftware", "AppData/Local/Microsoft/Edge", "AppData/Roaming/Mozilla"];
+		const locations = [".claude", ".codex", ".cursor", ".gemini", ".ssh", ".gnupg", ".aws", ".azure", ".config/gcloud", ".kube", ".docker", ".netrc", ".npmrc", ".pypirc", ".git-credentials", "Library/Keychains", "Library/Cookies", "Library/Safari", "Library/Application Support/Google/Chrome", "Library/Application Support/BraveSoftware", "Library/Application Support/Microsoft Edge", "Library/Application Support/Firefox", ".mozilla", ".config/google-chrome", ".config/chromium", ".config/BraveSoftware", ".config/microsoft-edge", "AppData/Local/Google/Chrome", "AppData/Local/BraveSoftware", "AppData/Local/Microsoft/Edge", "AppData/Roaming/Mozilla", ".config/LearnHarness", "Library/Application Support/LearnHarness", "AppData/Roaming/LearnHarness"];
 		for (const location of locations) {
 			assert.equal(isSensitivePath(path.join(home, location)), true, location);
 			assert.equal(isSensitivePath(path.join(home, location.toUpperCase(), "child")), true, location);
 			assert.equal(isSensitivePath(path.join(home, `${location}-lookalike`, "child")), false, location);
+		}
+	});
+
+	it("denies the previous product's profile tree (audit A1), not lookalike siblings", () => {
+		for (const location of [".config/LearnHarness", "Library/Application Support/LearnHarness", "AppData/Roaming/LearnHarness"]) {
+			assert.equal(isSensitivePath(path.join(home, location, "auth.json")), true, location);
+			assert.equal(isSensitivePath(path.join(home, location, "Default", "Cookies")), true, location);
+			assert.equal(isSensitivePath(path.join(home, `${location}-lookalike`, "notes.md")), false, location);
 		}
 	});
 

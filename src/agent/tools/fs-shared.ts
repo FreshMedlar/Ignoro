@@ -4,6 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { AUTH_FILE, PATHS } from "../../../config.ts";
 import { comparisonPath, guardSourcePath, isWithin, realSourcePath as realOrMissing, resolvePolicy, type ResolvedFileAccessPolicy } from "./file-access.ts";
+import { LEGACY_PROFILE_PATHS } from "./legacy-profile.ts";
 
 /**
  * Shared plumbing for the learner-filesystem tools (ls / find / grep) —
@@ -81,6 +82,10 @@ const SENSITIVE_HOME_PATHS = [
 	"AppData/Local/BraveSoftware",
 	"AppData/Local/Microsoft/Edge",
 	"AppData/Roaming/Mozilla",
+	// The previous product's profile tree (audit A1, owner decision
+	// 2026-12-29) — kept in legacy-profile.ts, which the debrand pass skips so
+	// the upstream spelling survives; see that file for why.
+	...LEGACY_PROFILE_PATHS,
 ];
 
 /** Templates are deliberately included: their names do not guarantee safe contents. */

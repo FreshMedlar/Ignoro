@@ -42,6 +42,16 @@ const SKIP = [
 	// ("the original Ignoro app and its ~/.config/Ignoro", "Ignoro endpoints
 	// are gone from shipped code"), so this file is written by hand.
 	/^docs\/todo\.md$/,
+	// These must keep the upstream product's spelling: they name the on-disk
+	// profile directories of the original installation (audit A1 fix,
+	// 2026-12-29). The CamelCase rule rewrites product names in paths, which
+	// would silently retarget the agent's do-not-read denial at this app's own
+	// profile instead of the previous product's.
+	/^src\/agent\/tools\/legacy-profile\.ts$/,
+	// Pins the legacy-profile spellings by literal array; skipping it keeps
+	// the pin stable across debrand runs (a rewrite here would retarget the
+	// pin consistently with the source and hide the breakage).
+	/^tests\/source-access\.test\.ts$/,
 	/^docs\/archive\//,
 	/^\.next\//,
 	/^node_modules\//,
